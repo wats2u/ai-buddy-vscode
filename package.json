@@ -1,0 +1,73 @@
+{
+  "name": "ai-buddy-vscode",
+  "version": "1.0.0",
+  "description": "",
+  "main": "./out/extension/extension.js",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onCommand:aiBuddy.start"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "aiBuddy.start",
+        "title": "Start AI Buddy"
+      }
+    ],
+    "configuration": {
+      "title": "AI Buddy",
+      "properties": {
+        "aiBuddy.liteLmUrl": {
+          "type": "string",
+          "default": "http://localhost:4000",
+          "description": "URL for LiteLM or OpenAI compatible API"
+        },
+        "aiBuddy.apiKey": {
+          "type": "string",
+          "default": "sk-test",
+          "description": "API Key for the LLM"
+        },
+        "aiBuddy.model": {
+          "type": "string",
+          "default": "gpt-3.5-turbo",
+          "description": "Model to use"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src --ext ts",
+    "test": "node ./out/test/runTest.js",
+    "webpack": "webpack --mode development",
+    "webpack-dev": "webpack --mode development --watch",
+    "build": "npm run compile && npm run webpack"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.13.2",
+    "cheerio": "^1.1.2",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.10",
+    "@types/react": "^19.2.9",
+    "@types/react-dom": "^19.2.3",
+    "@types/vscode": "^1.108.1",
+    "css-loader": "^7.1.2",
+    "style-loader": "^4.0.0",
+    "ts-loader": "^9.5.4",
+    "typescript": "^5.9.3",
+    "webpack": "^5.104.1",
+    "webpack-cli": "^6.0.1"
+  }
+}

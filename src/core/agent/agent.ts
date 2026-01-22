@@ -1,0 +1,136 @@
+import { LiteLMClient } from '../llm/liteLmClient';
+import { IMessage, AgentMode } from '../types';
+import { ToolRegistry } from '../tools/registry';
+
+export class Agent {
+    private llmClient: LiteLMClient;
+    private registry: ToolRegistry;
+    private history: IMessage[] = [];
+    private currentMode: AgentMode = 'action'; // Default mode
+
+    private modeConfig: { [key in AgentMode]: { systemPrompt: string; tools: string[] } } = {
+        'research': {
+            systemPrompt: "You are a research assistant. Use the web search tool to find information.",
+            tools: ['web_search']
+        },
+        'action': {
+            systemPrompt: "You are an IT troubleshooting assistant. You can execute tools to fix issues.",
+            tools: ['mock_tool', 'web_search']
+        }
+    };
+
+    constructor(llmClient: LiteLMClient) {
+        this.llmClient = llmClient;
+        this.registry = new ToolRegistry();
+    }
+
+    public getRegistry(): ToolRegistry {
+        return this.registry;
+    }
+
+    public switchMode(mode: AgentMode) {
+        this.currentMode = mode;
+        console.log(`Switched to mode: ${mode}`);
+    }
+
+    public getMode(): AgentMode {
+        return this.currentMode;
+    }
+
+    public async processMessage(userContent: string): Promise<string> {
+        // Add user message via a helper to ensure it's not mutated during retries
+        const newHistory = [...this.history, { role: 'user', content: userContent } as IMessage];
+        this.history = newHistory;
+
+        return this.runExecutionLoop();
+    }
+
+    private async runExecutionLoop(): Promise<string> {
+        const MAX_TURNS = 5;
+        let turn = 0;
+
+        while (turn < MAX_TURNS) {
+            turn++;
+
+            // Get Config for current mode
+            const config = this.modeConfig[this.currentMode];
+
+            // Filter tools enabled for this mode
+            const enabledTools = this.registry.getTools(config.tools);
+            const toolDefinitions = enabledTools.map(t => ({
+                type: 'function',
+                function: {
+                    name: t.name,
+                    description: t.description,
+                    parameters: t.parameters
+                }
+            }));
+
+            // Prepare Messages
+            const messages: IMessage[] = [
+                { role: 'system', content: config.systemPrompt },
+                ...this.history
+            ];
+
+            // Call LLM
+            const responseMessage = await this.llmClient.complete(messages, toolDefinitions);
+
+            // If it's just text, return it
+            if (!responseMessage.tool_calls || responseMessage.tool_calls.length === 0) {
+                const content = responseMessage.content || "No content returned.";
+                this.history.push({ role: 'assistant', content: content });
+                return content;
+            }
+
+            // If there are tool calls, execute them
+            this.history.push(responseMessage); // Add the "assistant" message with tool_calls
+
+            for (const toolCall of responseMessage.tool_calls) {
+                const fnName = toolCall.function.name;
+
+                let fnArgs = {};
+                try {
+                    fnArgs = JSON.parse(toolCall.function.arguments);
+                } catch (e) {
+                    console.error("Failed to parse tool arguments", e);
+                }
+
+                const tool = this.registry.getTool(fnName);
+                if (tool) {
+                    try {
+                        console.log(`Executing tool: ${fnName}`);
+                        const result = await tool.execute(fnArgs);
+                        this.history.push({
+                            role: 'tool',
+                            content: result,
+                            tool_call_id: toolCall.id
+                        } as any);
+                    } catch (err: any) {
+                        this.history.push({
+                            role: 'tool',
+                            content: `Error executing ${fnName}: ${err.message}`,
+                            tool_call_id: toolCall.id
+                        } as any);
+                    }
+                } else {
+                    this.history.push({
+                        role: 'tool',
+                        content: `Error: Tool ${fnName} not found.`,
+                        tool_call_id: toolCall.id
+                    } as any);
+                }
+            }
+            // Loop continues to let LLM process tool results
+        }
+
+        return "Error: Maximum execution loops reached.";
+    }
+
+    public clearHistory() {
+        this.history = [];
+    }
+
+    public getHistory(): IMessage[] {
+        return [...this.history];
+    }
+}
