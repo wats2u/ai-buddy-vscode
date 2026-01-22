@@ -2,51 +2,20 @@
   "name": "ai-buddy-vscode",
   "version": "1.0.0",
   "description": "",
-  "main": "./out/extension/extension.js",
+  "main": "src/server/index.ts",
   "engines": {
     "vscode": "^1.80.0"
   },
-  "activationEvents": [
-    "onCommand:aiBuddy.start"
-  ],
-  "contributes": {
-    "commands": [
-      {
-        "command": "aiBuddy.start",
-        "title": "Start AI Buddy"
-      }
-    ],
-    "configuration": {
-      "title": "AI Buddy",
-      "properties": {
-        "aiBuddy.liteLmUrl": {
-          "type": "string",
-          "default": "http://localhost:4000",
-          "description": "URL for LiteLM or OpenAI compatible API"
-        },
-        "aiBuddy.apiKey": {
-          "type": "string",
-          "default": "sk-test",
-          "description": "API Key for the LLM"
-        },
-        "aiBuddy.model": {
-          "type": "string",
-          "default": "gpt-3.5-turbo",
-          "description": "Model to use"
-        }
-      }
-    }
-  },
   "scripts": {
-    "vscode:prepublish": "npm run package",
+    "dev": "concurrently \"npm run start:server\" \"npm run start:client\"",
+    "start:server": "nodemon --watch src/server --exec ts-node src/server/index.ts",
+    "start:client": "vite",
+    "build": "npm run build:client && npm run build:server",
+    "build:client": "vite build",
+    "build:server": "tsc -p tsconfig.server.json",
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
-    "pretest": "npm run compile && npm run lint",
     "lint": "eslint src --ext ts",
-    "test": "node ./out/test/runTest.js",
-    "webpack": "webpack --mode development",
-    "webpack-dev": "webpack --mode development --watch",
-    "build": "npm run compile && npm run webpack"
+    "test": "node ./out/test/runTest.js"
   },
   "keywords": [],
   "author": "",
@@ -55,23 +24,37 @@
   "dependencies": {
     "axios": "^1.13.2",
     "cheerio": "^1.1.2",
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
     "lucide-react": "^0.562.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-markdown": "^10.1.0",
     "react-syntax-highlighter": "^16.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "@types/node": "^25.0.10",
     "@types/react": "^19.2.9",
     "@types/react-dom": "^19.2.3",
     "@types/react-syntax-highlighter": "^15.5.13",
-    "@types/vscode": "^1.108.1",
+    "@vitejs/plugin-react": "^5.1.2",
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
     "css-loader": "^7.1.2",
+    "electron": "^40.0.0",
+    "electron-builder": "^26.4.0",
+    "nodemon": "^3.1.11",
     "style-loader": "^4.0.0",
     "ts-loader": "^9.5.4",
+    "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
+    "vite": "^7.3.1",
     "webpack": "^5.104.1",
     "webpack-cli": "^6.0.1"
   }

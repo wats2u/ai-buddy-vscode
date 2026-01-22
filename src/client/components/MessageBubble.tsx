@@ -4,7 +4,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import remarkGfm from 'remark-gfm';
 import { User, Bot, FileCode, Terminal } from 'lucide-react';
-import { IMessage } from '../core/types';
+import { IMessage } from '../../server/core/types';
 
 interface MessageBubbleProps {
     message: IMessage;
