@@ -1,3 +1,11 @@
+:root {
+    --chat-bubble-user-bg: var(--vscode-button-background);
+    --chat-bubble-user-fg: var(--vscode-button-foreground);
+    --chat-bubble-assistant-bg: var(--vscode-editor-inactiveSelectionBackground);
+    --chat-bubble-tool-bg: var(--vscode-textBlockQuote-background);
+    --code-header-bg: var(--vscode-editorGroupHeader-tabsBackground);
+}
+
 body {
     padding: 0;
     margin: 0;
@@ -10,39 +18,108 @@ body {
     display: flex;
     flex-direction: column;
     height: 100vh;
-    padding: 1rem;
     box-sizing: border-box;
 }
 
 .message-list {
     flex: 1;
     overflow-y: auto;
-    margin-bottom: 1rem;
+    padding: 1rem;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 1.5rem;
 }
 
-.message {
-    padding: 0.5rem 1rem;
+.message-bubble {
+    display: flex;
+    gap: 1rem;
+    max-width: 100%;
+}
+
+.avatar {
+    width: 28px;
+    height: 28px;
     border-radius: 4px;
-    max-width: 80%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
-.message.user {
-    align-self: flex-end;
+.user-avatar {
     background-color: var(--vscode-button-background);
     color: var(--vscode-button-foreground);
 }
 
-.message.assistant {
-    align-self: flex-start;
-    background-color: var(--vscode-editor-inactiveSelectionBackground);
+.assistant-avatar {
+    background-color: var(--vscode-activityBar-foreground);
+    color: var(--vscode-activityBar-background);
+}
+
+.tool-avatar {
+    background-color: var(--vscode-debugIcon-startForeground);
+    color: white;
+}
+
+.message-content {
+    flex: 1;
+    overflow-x: hidden;
+    line-height: 1.5;
+    font-size: 14px;
+}
+
+.message-content p {
+    margin-top: 0;
+}
+
+.message-content p:last-child {
+    margin-bottom: 0;
+}
+
+.code-block-container {
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 0.5rem 0;
+    border: 1px solid var(--vscode-widget-border);
+}
+
+.code-header {
+    background-color: var(--code-header-bg);
+    padding: 0.3rem 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground);
+    font-family: var(--vscode-editor-font-family);
+}
+
+.tool-output {
+    background-color: var(--vscode-textBlockQuote-background);
+    padding: 0.5rem;
+    border-radius: 4px;
+    font-family: var(--vscode-editor-font-family);
+    font-size: 12px;
+    white-space: pre-wrap;
+    border-left: 3px solid var(--vscode-debugIcon-startForeground);
+}
+
+.tool-header {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--vscode-descriptionForeground);
+    margin-bottom: 4px;
+    font-weight: 600;
 }
 
 .input-area {
+    padding: 1rem;
+    background-color: var(--vscode-editor-background);
+    border-top: 1px solid var(--vscode-widget-border);
     display: flex;
-    gap: 0.5rem;
+    gap: 0.8rem;
+    position: sticky;
+    bottom: 0;
 }
 
 textarea {
@@ -50,24 +127,72 @@ textarea {
     background-color: var(--vscode-input-background);
     color: var(--vscode-input-foreground);
     border: 1px solid var(--vscode-input-border);
-    padding: 0.5rem;
+    border-radius: 4px;
+    padding: 0.8rem;
     resize: none;
     font-family: inherit;
+    line-height: 1.4;
+    outline: none;
+}
+
+textarea:focus {
+    border-color: var(--vscode-focusBorder);
 }
 
 button {
     background-color: var(--vscode-button-background);
     color: var(--vscode-button-foreground);
     border: none;
-    padding: 0.5rem 1rem;
+    padding: 0 1.5rem;
+    border-radius: 4px;
     cursor: pointer;
+    font-weight: 500;
+    transition: opacity 0.2s;
 }
 
 button:hover {
-    background-color: var(--vscode-button-hoverBackground);
+    opacity: 0.9;
 }
 
 button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+}
+
+/* Loading Animation */
+.loading-indicator {
+    display: flex;
+    gap: 4px;
+    padding: 0.5rem 1rem;
+    margin-left: 44px;
+    /* Align with text */
+}
+
+.dot {
+    width: 6px;
+    height: 6px;
+    background-color: var(--vscode-descriptionForeground);
+    border-radius: 50%;
+    animation: bounce 1.4s infinite ease-in-out both;
+}
+
+.dot:nth-child(1) {
+    animation-delay: -0.32s;
+}
+
+.dot:nth-child(2) {
+    animation-delay: -0.16s;
+}
+
+@keyframes bounce {
+
+    0%,
+    80%,
+    100% {
+        transform: scale(0);
+    }
+
+    40% {
+        transform: scale(1);
+    }
 }

@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { IMessage } from '../core/types';
+import { MessageBubble } from './MessageBubble';
 
 // Declaration for VS Code API
 declare const acquireVsCodeApi: () => {
@@ -62,15 +63,15 @@ export const ChatPanel: React.FC = () => {
         <div className="chat-container">
             <div className="message-list">
                 {messages.map((msg, idx) => (
-                    <div key={idx} className={`message ${msg.role}`}>
-                        {/* 
-                           TODO: Add Markdown parsing here. 
-                           For MVP phase 1, we just render text. 
-                        */}
-                        <div style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</div>
-                    </div>
+                    <MessageBubble key={idx} message={msg} />
                 ))}
-                {isLoading && <div className="message assistant">Thinking...</div>}
+                {isLoading && (
+                    <div className="loading-indicator">
+                        <div className="dot"></div>
+                        <div className="dot"></div>
+                        <div className="dot"></div>
+                    </div>
+                )}
             </div>
             <div className="input-area">
                 <textarea

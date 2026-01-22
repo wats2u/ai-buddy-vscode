@@ -5,6 +5,7 @@ import { Agent } from '../core/agent/agent';
 import { IMessage } from '../core/types';
 import { MockTool } from '../core/tools/implementations/mockTool';
 import { WebSearchTool } from '../core/tools/implementations/webSearchTool';
+import { UrlContentTool } from '../core/tools/implementations/urlContentTool';
 
 export function activate(context: vscode.ExtensionContext) {
     console.log('AI Buddy is acting!');
@@ -23,6 +24,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Phase 3: Register Web Search Tool
     agent.getRegistry().registerTool(new WebSearchTool());
+    agent.getRegistry().registerTool(new UrlContentTool());
 
     // Listen for config changes
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(e => {

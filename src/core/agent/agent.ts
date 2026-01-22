@@ -15,7 +15,7 @@ export class Agent {
         },
         'action': {
             systemPrompt: "You are an IT troubleshooting assistant. You can execute tools to fix issues.",
-            tools: ['mock_tool', 'web_search']
+            tools: ['mock_tool', 'web_search', 'read_url']
         }
     };
 
