@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as cheerio from 'cheerio';
 import { PowerShellClient } from '../utils/powershell';
 
@@ -24,57 +25,27 @@ export class GreylogClient {
         const startStr = formatDate(startDate);
         const endStr = formatDate(endDate);
 
-        // Build Query in TS
-        const queryParts: string[] = [];
-        if (filters.eventId) queryParts.push(`@eventid=${filters.eventId}`);
-        if (filters.returnCode) queryParts.push(`@returncode=${filters.returnCode}`);
-        if (filters.host) queryParts.push(`@host=${filters.host}`);
-        if (filters.message) queryParts.push(`@message=${filters.message}`);
+        // Path to script
+        const scriptPath = path.join(__dirname, '../scripts/greylog_search.ps1');
 
-        let query = queryParts.join(" ");
-        if (!query) query = "*";
+        // Construct command to run the script file
+        let command = `& "${scriptPath}" -StartDate "${startStr}" -EndDate "${endStr}"`;
 
-        // Encode in TS
-        const encodedQuery = encodeURIComponent(query);
-
-        // Construct full URL in TS to be safe
-        const searchUrl = `${this.baseUrl}/search/?txtsearch=${encodedQuery}&mystartdate=${startStr}&myenddate=${endStr}`;
-
-        const script = `
-            $searchUrl = "${searchUrl}";
-            
-            # 1. Init Session
-            try {
-                Invoke-WebRequest -Uri "${this.baseUrl}/search/" -SessionVariable "sess" -UseDefaultCredentials | Out-Null;
-            } catch {
-                # Ignore initial 401/403
-            }
-
-            # 2. Visit Search Page and Return Content
-            try {
-                $response = Invoke-WebRequest -Uri $searchUrl -WebSession $sess -UseDefaultCredentials;
-                return $response.Content;
-            } catch {
-                return "Error accessing Search Page. URL: $searchUrl. Error: $_"
-            }
-        `;
+        if (filters.eventId) command += ` -EventId "${filters.eventId}"`;
+        if (filters.returnCode) command += ` -ReturnCode "${filters.returnCode}"`;
+        if (filters.host) command += ` -HostName "${filters.host}"`;
+        if (filters.message) command += ` -Message "${filters.message}"`;
 
         try {
-            let html = await this.ps.executeCommand(script);
-            if (!html || typeof html !== 'string') return [];
+            // executeJsonCommand wraps in & { ... } | ConvertTo-Json
+            const results = await this.ps.executeJsonCommand(command);
 
-            // Clean up PowerShell CLIXML/serialization artifacts
-            html = html.replace(/_x000D__x000A_/g, '')
-                .replace(/_x000D_/g, '')
-                .replace(/_x000A_/g, '');
+            if (!results) return "No logs found matching criteria (or script error).";
 
-            if (html.includes("No Records Found")) return "No Records Found in Greylog response.";
-
-            // Return raw HTML for debugging
-            return html;
+            return results;
         } catch (error: any) {
             console.error('[Greylog] Search failed:', error.message);
-            return [];
+            return `Error: ${error.message}`;
         }
     }
 

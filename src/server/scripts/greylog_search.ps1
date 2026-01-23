@@ -1,0 +1,313 @@
+<#
+.SYNOPSIS
+    Provides functions for searching and processing event logs.
+
+.DESCRIPTION
+    This script searches event logs by various fields, parses HTML responses, and returns results as JSON objects.
+    Adapted from user provided function Search-Events.
+#>
+
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$false)]
+    [string]$EventId = "",
+    
+    [Parameter(Mandatory=$false)]
+    [string]$ReturnCode = "",
+    
+    [Parameter(Mandatory=$false)]
+    [string]$HostName = "",
+    
+    [Parameter(Mandatory=$false)]
+    [string]$Message = "",
+    
+    [Parameter(Mandatory=$false)]
+    [string]$StartDate = (Get-Date).AddDays(-3).ToString("yyyy-MM-dd"),
+    
+    [Parameter(Mandatory=$false)]
+    [string]$EndDate = (Get-Date).ToString("yyyy-MM-dd")
+)
+
+# Add reference to System.Web for HttpUtility
+Add-Type -AssemblyName System.Web
+
+# Function to parse HTML table (internal helper)
+function Parse-HtmlTable {
+    param (
+        [Parameter(Mandatory=$true)]
+        [string]$HtmlContent
+    )
+    
+    # Extract table rows using regex
+    $results = @()
+    
+    # First, try to find the table
+    if (-not ($HtmlContent -match '<table[^>]*class="tbl"[^>]*>(?<tableContent>.*?)</table>')) {
+        # Try a more generic pattern
+        if (-not ($HtmlContent -match '<table[^>]*>(?<tableContent>.*?)</table>')) {
+            # Write-Host "Could not find table in HTML content" -ForegroundColor Yellow
+            return $results
+        }
+    }
+    
+    $tableContent = $matches['tableContent']
+    
+    # Try to extract the headers
+    $headerPattern = '<th[^>]*class="tbl-header"[^>]*>(.*?)</th>'
+    $headerMatches = [regex]::Matches($tableContent, $headerPattern)
+    
+    if ($headerMatches.Count -eq 0) {
+        # Try a more generic pattern if the specific one doesn't match
+        $headerPattern = '<th[^>]*>(.*?)</th>'
+        $headerMatches = [regex]::Matches($tableContent, $headerPattern)
+    }
+    
+    # Extract headers
+    $headers = @()
+    foreach ($match in $headerMatches) {
+        $headerText = $match.Groups[1].Value.Trim()
+        # Clean up any HTML tags in the header
+        $headerText = [System.Text.RegularExpressions.Regex]::Replace($headerText, '<[^>]*>', '')
+        $headers += $headerText
+    }
+    
+    # If we found headers, extract the rows
+    if ($headers.Count -gt 0) {
+        # Extract rows
+        $rowPattern = '(?s)<tr[^>]*class="tbl-row[^>]*>(.*?)</tr>'
+        $rowMatches = [regex]::Matches($tableContent, $rowPattern)
+        
+        # If no rows found with the specific class, try a more generic pattern
+        if ($rowMatches.Count -eq 0) {
+            $rowPattern = '(?s)<tr[^>]*>(.*?)</tr>'
+            $rowMatches = [regex]::Matches($tableContent, $rowPattern)
+        }
+        
+        foreach ($rowMatch in $rowMatches) {
+            $rowHtml = $rowMatch.Groups[1].Value
+            
+            # Extract cells
+            $cellPattern = '<td[^>]*class="tbl-cell"[^>]*>(.*?)</td>'
+            $cellMatches = [regex]::Matches($rowHtml, $cellPattern)
+            
+            if ($cellMatches.Count -eq 0) {
+                # Try a more generic pattern if the specific one doesn't match
+                $cellPattern = '<td[^>]*>(.*?)</td>'
+                $cellMatches = [regex]::Matches($rowHtml, $cellPattern)
+            }
+            
+            if ($cellMatches.Count -gt 0) {
+                $rowObject = [PSCustomObject]@{}
+                
+                # Add properties based on headers
+                for ($i = 0; $i -lt $headers.Count -and $i -lt $cellMatches.Count; $i++) {
+                    $propertyName = $headers[$i]
+                    if ([string]::IsNullOrWhiteSpace($propertyName)) {
+                        $propertyName = "Column$($i + 1)"
+                    }
+                    
+                    # Clean up property name for PowerShell (remove spaces, special chars)
+                    $propertyName = $propertyName -replace '[^a-zA-Z0-9]', ''
+                    if ($propertyName -match '^\d') {
+                        $propertyName = "Col$propertyName"
+                    }
+                    
+                    $cellValue = $cellMatches[$i].Groups[1].Value.Trim()
+                    # Clean up any HTML tags in the cell value
+                    $cellValue = [System.Text.RegularExpressions.Regex]::Replace($cellValue, '<[^>]*>', '')
+                    
+                    # Add the property to the object
+                    $rowObject | Add-Member -MemberType NoteProperty -Name $propertyName -Value $cellValue
+                }
+                
+                $results += $rowObject
+            }
+        }
+    }
+    
+    return $results
+}
+
+# Main Script Logic
+
+# Validate that at least one search parameter is provided
+if ([string]::IsNullOrWhiteSpace($EventId) -and 
+    [string]::IsNullOrWhiteSpace($ReturnCode) -and 
+    [string]::IsNullOrWhiteSpace($HostName) -and 
+    [string]::IsNullOrWhiteSpace($Message)) {
+    # throw "At least one search parameter (EventId, ReturnCode, HostName, or Message) must be provided."
+    # Allowing * wildcard search if filters empty, consistent with previous behavior? 
+    # User's script throws. I will respect that or handle it in TS.
+    # For now, let's allow it but warn.
+    Write-Warning "No filters provided. Searching *."
+}
+
+# Dates are passed as strings YYYY-MM-DD
+$startDateStr = $StartDate
+$endDateStr = $EndDate
+
+# Build search query
+$searchQuery = ""
+if (-not [string]::IsNullOrWhiteSpace($EventId)) {
+    $searchQuery += "@eventid=$EventId "
+}
+if (-not [string]::IsNullOrWhiteSpace($ReturnCode)) {
+    $searchQuery += "@returncode=$ReturnCode "
+}
+if (-not [string]::IsNullOrWhiteSpace($HostName)) {
+    $searchQuery += "@host=$HostName "
+}
+if (-not [string]::IsNullOrWhiteSpace($Message)) {
+    $searchQuery += "@message=$Message "
+}
+
+$searchQuery = $searchQuery.Trim()
+if ([string]::IsNullOrWhiteSpace($searchQuery)) {
+    $searchQuery = "*"
+}
+
+# URL encode the search query
+$encodedSearch = [System.Web.HttpUtility]::UrlEncode($searchQuery)
+
+# Create session with cookies
+$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$session.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36 Edg/134.0.0.0"
+$session.Cookies.Add((New-Object System.Net.Cookie("searchfilter", "off", "/", "usmgmt117.bethel.jw.org")))
+$session.Cookies.Add((New-Object System.Net.Cookie("linesperpage", "100", "/", "usmgmt117.bethel.jw.org")))
+$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-STRICTLY_NECESSARY", "true", "/", ".jw.org")))
+$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-FUNCTIONAL", "true", "/", ".jw.org")))
+$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-DIAGNOSTIC", "true", "/", ".jw.org")))
+$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-USAGE", "true", "/", ".jw.org")))
+
+# First, get a session by visiting the main page
+try {
+    # Write-Host "Getting initial session..." -ForegroundColor Cyan
+    $initialResponse = Invoke-WebRequest -UseBasicParsing `
+                                        -Uri "https://usmgmt117.bethel.jw.org/search/" `
+                                        -WebSession $session `
+                                        -UseDefaultCredentials
+    
+    # Extract PHPSESSID if it was set
+    $phpSessionCookie = $initialResponse.Headers["Set-Cookie"] | Where-Object { $_ -match "PHPSESSID=([^;]+)" }
+    if ($phpSessionCookie) {
+        $phpSessionId = $matches[1]
+        $session.Cookies.Add((New-Object System.Net.Cookie("PHPSESSID", $phpSessionId, "/", "usmgmt117.bethel.jw.org")))
+    }
+}
+catch {
+    Write-Error "Error getting initial session: $_"
+    exit 1
+}
+
+# Visit search page
+try {
+    # Write-Host "Searching with query: $searchQuery..." -ForegroundColor Cyan
+    
+    # Visit the search page with our query parameters
+    $searchUrl = "https://usmgmt117.bethel.jw.org/search/?txtsearch=$encodedSearch&mystartdate=$startDateStr&myenddate=$endDateStr"
+    $searchResponse = Invoke-WebRequest -UseBasicParsing `
+                                      -Uri $searchUrl `
+                                      -WebSession $session `
+                                      -UseDefaultCredentials
+    
+    # Now make the AJAX request that the page would normally make via JavaScript
+    # Define headers for the AJAX request
+    $headers = @{
+        "Accept" = "*/*"
+        "Accept-Encoding" = "gzip, deflate, br, zstd"
+        "Accept-Language" = "en-US,en;q=0.9"
+        "DNT" = "1"
+        "Referer" = $searchUrl
+        "Sec-Fetch-Dest" = "empty"
+        "Sec-Fetch-Mode" = "cors"
+        "Sec-Fetch-Site" = "same-origin"
+        "sec-ch-ua" = "`"Chromium`";v=`"134`", `"Not:A-Brand`";v=`"24`", `"Microsoft Edge`";v=`"134`""
+        "sec-ch-ua-mobile" = "?0"
+        "sec-ch-ua-platform" = "`"Windows`""
+        "X-Requested-With" = "XMLHttpRequest"
+    }
+    
+    # Make the AJAX request that the JavaScript would normally make
+    $ajaxUrl = "https://usmgmt117.bethel.jw.org/search/ex1.php?useajax=true"
+    $ajaxResponse = Invoke-WebRequest -UseBasicParsing `
+                                    -Uri $ajaxUrl `
+                                    -WebSession $session `
+                                    -Headers $headers `
+                                    -UseDefaultCredentials
+    
+    # Parse the HTML table
+    $parsedResults = Parse-HtmlTable -HtmlContent $ajaxResponse.Content
+    
+    # Check if we found any results
+    if ($parsedResults -and $parsedResults.Count -gt 0) {
+        # Return the parsed results to pipeline
+        $parsedResults
+    }
+    else {
+        # Fallback logic
+        if ($ajaxResponse.Content -match "Retrieved (\d+) of (\d+)") {
+            $resultCount = $matches[1]
+            $totalCount = $matches[2]
+            
+            # Try to extract event data directly from the HTML
+            $events = @()
+            $rowPattern = '(?s)<tr[^>]*>(.*?)</tr>'
+            $rowMatches = [regex]::Matches($ajaxResponse.Content, $rowPattern)
+            
+            if ($rowMatches.Count -gt 1) {
+                # First row is likely headers, skip it
+                for ($i = 1; $i -lt [Math]::Min(21, $rowMatches.Count); $i++) {
+                    $rowHtml = $rowMatches[$i].Groups[1].Value
+                    $cellPattern = '<td[^>]*>(.*?)</td>'
+                    $cellMatches = [regex]::Matches($rowHtml, $cellPattern)
+                    
+                    if ($cellMatches.Count -gt 0) {
+                        $event = [PSCustomObject]@{
+                            Host = if ($cellMatches.Count -gt 0) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[0].Groups[1].Value.Trim()) } else { "" }
+                            Facility = if ($cellMatches.Count -gt 1) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[1].Groups[1].Value.Trim()) } else { "" }
+                            Priority = if ($cellMatches.Count -gt 2) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[2].Groups[1].Value.Trim()) } else { "" }
+                            DateTime = if ($cellMatches.Count -gt 3) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[3].Groups[1].Value.Trim()) } else { "" }
+                            Message = if ($cellMatches.Count -gt 4) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[4].Groups[1].Value.Trim()) } else { "" }
+                        }
+                        $events += $event
+                    }
+                }
+                
+                if ($events.Count -gt 0) {
+                    $events
+                } else {
+                     # If direct extraction failed, return raw content structure
+                     [PSCustomObject]@{
+                        ResultCount = $resultCount
+                        TotalCount = $totalCount
+                        RawContent = $ajaxResponse.Content
+                        IsRawContent = $true
+                        SearchQuery = $searchQuery
+                        StartDate = $startDateStr
+                        EndDate = $endDateStr
+                    }
+                }
+            } else {
+                 # No rows, raw fallback
+                 [PSCustomObject]@{
+                    ResultCount = $resultCount
+                    TotalCount = $totalCount
+                    RawContent = $ajaxResponse.Content
+                    IsRawContent = $true
+                }
+            }
+        } else {
+            # Empty
+            @()
+        }
+    }
+}
+catch {
+    if ($_.Exception.Message -match "No Records Found") {
+        @()
+    }
+    else {
+        Write-Error "Error searching for events: $_"
+        exit 1
+    }
+}
