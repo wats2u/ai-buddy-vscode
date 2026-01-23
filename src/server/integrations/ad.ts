@@ -20,6 +20,11 @@ export class AdClient {
             ${this.baseDn ? `$searcher.SearchRoot = [adsi]"LDAP://${this.baseDn}";` : ''}
             $res = $searcher.FindOne();
             
+            if (-not $res) {
+                 Write-Error "AD Search returned no results. Filter: '${filter}' BaseDN: '${this.baseDn}'"
+                 return $null
+            }
+            
             if ($res) {
                 $props = @{};
                 $res.Properties.PropertyNames | ForEach-Object {

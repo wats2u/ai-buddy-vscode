@@ -46,7 +46,9 @@ export class GreylogClient {
             $searchUrl = "$baseUrl/search/?txtsearch=$encodedQuery&mystartdate=$startStr&myenddate=$endStr";
             try {
                 Invoke-WebRequest -Uri $searchUrl -WebSession $sess -UseDefaultCredentials | Out-Null;
-            } catch { }
+            } catch {
+                Write-Error "Failed to access Search Page. URL: $searchUrl. Error: $_"
+            }
 
             # 3. Get AJAX Results
             $ajaxUrl = "$baseUrl/search/ex1.php?useajax=true";
@@ -54,7 +56,8 @@ export class GreylogClient {
                 $response = Invoke-WebRequest -Uri $ajaxUrl -WebSession $sess -UseDefaultCredentials -Headers @{ "X-Requested-With" = "XMLHttpRequest" };
                 return $response.Content;
             } catch {
-                return "";
+                 Write-Error "Failed to retrieve AJAX results. URL: $ajaxUrl. Error: $_"
+                 return "";
             }
         `;
 
