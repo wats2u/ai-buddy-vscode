@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { NtlmClient } from 'axios-ntlm';
 import * as cheerio from 'cheerio';
+import * as https from 'https';
 
 export class GreylogClient {
     private client: any; // axios instance
@@ -28,10 +29,16 @@ export class GreylogClient {
 
             this.client = NtlmClient(
                 { username: user, password, domain },
-                { baseURL: this.baseUrl }
+                {
+                    baseURL: this.baseUrl,
+                    httpsAgent: new https.Agent({ rejectUnauthorized: false })
+                }
             );
         } else {
-            this.client = axios.create({ baseURL: this.baseUrl });
+            this.client = axios.create({
+                baseURL: this.baseUrl,
+                httpsAgent: new https.Agent({ rejectUnauthorized: false })
+            });
         }
     }
 

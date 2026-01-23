@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { NtlmClient } from 'axios-ntlm';
+import * as https from 'https';
 
 export class BrmClient {
     private client: any; // axios instance
@@ -9,6 +10,7 @@ export class BrmClient {
         this.baseUrl = baseUrl.replace(/\/$/, '');
         this.client = axios.create({
             baseURL: this.baseUrl,
+            httpsAgent: new https.Agent({ rejectUnauthorized: false }),
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
@@ -29,6 +31,7 @@ export class BrmClient {
                 { username: user, password, domain },
                 {
                     baseURL: this.baseUrl,
+                    httpsAgent: new https.Agent({ rejectUnauthorized: false }),
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json'
@@ -52,6 +55,7 @@ export class BrmClient {
                 { username: user, password, domain },
                 {
                     baseURL: this.baseUrl,
+                    httpsAgent: new https.Agent({ rejectUnauthorized: false }),
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json'
@@ -62,6 +66,7 @@ export class BrmClient {
             // Fallback to plain axios if creds cleared (though BRM requires Auth)
             this.client = axios.create({
                 baseURL: this.baseUrl,
+                httpsAgent: new https.Agent({ rejectUnauthorized: false }),
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json'
