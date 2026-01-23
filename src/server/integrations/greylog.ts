@@ -41,29 +41,27 @@ export class GreylogClient {
                 # Ignore initial 401/403
             }
 
-            # 2. Visit Search Page
+            # 2. Visit Search Page and Return Content
             $encodedQuery = [System.Uri]::EscapeDataString($query);
             $searchUrl = "$baseUrl/search/?txtsearch=$encodedQuery&mystartdate=$startStr&myenddate=$endStr";
             try {
-                Invoke-WebRequest -Uri $searchUrl -WebSession $sess -UseDefaultCredentials | Out-Null;
-            } catch {
-                Write-Error "Failed to access Search Page. URL: $searchUrl. Error: $_"
-            }
-
-            # 3. Get AJAX Results
-            $ajaxUrl = "$baseUrl/search/ex1.php?useajax=true";
-            try {
-                $response = Invoke-WebRequest -Uri $ajaxUrl -WebSession $sess -UseDefaultCredentials -Headers @{ "X-Requested-With" = "XMLHttpRequest" };
+                $response = Invoke-WebRequest -Uri $searchUrl -WebSession $sess -UseDefaultCredentials;
                 return $response.Content;
             } catch {
-                 Write-Error "Failed to retrieve AJAX results. URL: $ajaxUrl. Error: $_"
-                 return "";
+                Write-Error "Failed to access Search Page. URL: $searchUrl. Error: $_"
+                return "";
             }
         `;
 
         try {
-            const html = await this.ps.executeCommand(script);
+            let html = await this.ps.executeCommand(script);
             if (!html || typeof html !== 'string') return [];
+
+            // Clean up PowerShell CLIXML/serialization artifacts
+            html = html.replace(/_x000D__x000A_/g, '')
+                .replace(/_x000D_/g, '')
+                .replace(/_x000A_/g, '');
+
             if (html.includes("No Records Found")) return [];
 
             return this.parseHtmlTable(html);
