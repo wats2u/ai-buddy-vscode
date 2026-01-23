@@ -23,7 +23,8 @@ const AVAILABLE_TOOLS = {
     ad: [
         { id: 'get_ad_user', name: 'Get AD User' },
         { id: 'get_ad_group', name: 'Get AD Group' },
-        { id: 'get_ad_computer', name: 'Get AD Computer' }
+        { id: 'get_ad_computer', name: 'Get AD Computer' },
+        { id: 'search_ad', name: 'General AD Search' }
     ],
     greylog: [
         { id: 'search_logs', name: 'Search Logs' }
