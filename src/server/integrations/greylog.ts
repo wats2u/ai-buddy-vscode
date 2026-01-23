@@ -48,8 +48,7 @@ export class GreylogClient {
                 $response = Invoke-WebRequest -Uri $searchUrl -WebSession $sess -UseDefaultCredentials;
                 return $response.Content;
             } catch {
-                Write-Error "Failed to access Search Page. URL: $searchUrl. Error: $_"
-                return "";
+                return "Error accessing Search Page. URL: $searchUrl. Error: $_"
             }
         `;
 

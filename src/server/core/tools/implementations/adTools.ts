@@ -19,6 +19,9 @@ export class GetAdUserTool implements ITool {
             if (!args.username) return "Error: Username is required.";
 
             const user = await this.adClient.getUser(args.username);
+
+            if (typeof user === 'string') return user;
+
             if (!user) return `User '${args.username}' not found in Active Directory.`;
 
             let output = `User: ${user.cn}\n`;
@@ -61,6 +64,8 @@ export class GetAdGroupTool implements ITool {
     async execute(args: any): Promise<string> {
         try {
             const group = await this.adClient.getGroup(args.groupName);
+            if (typeof group === 'string') return group;
+
             if (!group) return `Group '${args.groupName}' not found.`;
 
             let output = `Group: ${group.cn}\n`;
@@ -101,6 +106,8 @@ export class GetAdComputerTool implements ITool {
     async execute(args: any): Promise<string> {
         try {
             const result = await this.adClient.getComputer(args.computerName);
+            if (typeof result === 'string') return result;
+
             if (!result) return `Computer '${args.computerName}' not found.`;
 
             return `Computer: ${result.cn}\nOS: ${result.operatingSystem} ${result.operatingSystemVersion}\nDNS: ${result.dNSHostName}`;

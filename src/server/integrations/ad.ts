@@ -30,38 +30,35 @@ export class AdClient {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADUser -Identity "${username}" -Properties * -ErrorAction Stop
+                Get-ADUser -Identity "${username}" -Properties * -ErrorAction Stop | Out-String -Width 4096
             } catch {
-                Write-Error "Failed to get user '${username}': $_"
-                return $null
+                return "Error fetching user '${username}': $_"
             }
         `;
-        return this.ps.executeJsonCommand(script);
+        return this.ps.executeCommand(script);
     }
 
     public async getGroup(groupName: string): Promise<any> {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADGroup -Identity "${groupName}" -Properties * -ErrorAction Stop
+                Get-ADGroup -Identity "${groupName}" -Properties * -ErrorAction Stop | Out-String -Width 4096
             } catch {
-                Write-Error "Failed to get group '${groupName}': $_"
-                return $null
+                return "Error fetching group '${groupName}': $_"
             }
         `;
-        return this.ps.executeJsonCommand(script);
+        return this.ps.executeCommand(script);
     }
 
     public async getComputer(computerName: string): Promise<any> {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADComputer -Identity "${computerName}" -Properties * -ErrorAction Stop
+                Get-ADComputer -Identity "${computerName}" -Properties * -ErrorAction Stop | Out-String -Width 4096
             } catch {
-                Write-Error "Failed to get computer '${computerName}': $_"
-                return $null
+                return "Error fetching computer '${computerName}': $_"
             }
         `;
-        return this.ps.executeJsonCommand(script);
+        return this.ps.executeCommand(script);
     }
 }

@@ -28,6 +28,8 @@ export class SearchLogsTool implements ITool {
 
             const results = await this.client.search(filters, args.days || 3);
 
+            if (typeof results === 'string') return results;
+
             if (results.length === 0) return "No logs found matching criteria.";
 
             // Format results
