@@ -15,7 +15,7 @@ export class Agent {
         },
         'action': {
             systemPrompt: "You are an IT troubleshooting assistant. You can execute tools to fix issues.",
-            tools: ['web_search', 'read_url', 'ingest_url', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user']
+            tools: ['web_search', 'read_url', 'ingest_url', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_ad', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user']
         }
     };
 
