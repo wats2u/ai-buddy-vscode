@@ -30,7 +30,7 @@ export class AdClient {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADUser -Identity "${username}" -Properties * -ErrorAction Stop | Out-String -Width 4096
+                Get-ADUser -Identity "${username}" -Properties samaccountname,name,department,CN,LastLogonDate,LockedOut,emailaddress,enabled,extensionAttribute1,extensionAttribute2,mail,office,officephone,whencreated,whenchanged,memberof -ErrorAction Stop | Out-String -Width 4096
             } catch {
                 return "Error fetching user '${username}': $_"
             }
@@ -42,7 +42,7 @@ export class AdClient {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADGroup -Identity "${groupName}" -Properties * -ErrorAction Stop | Out-String -Width 4096
+                Get-ADGroup -Identity "${groupName}" -Properties CN,Description,Members,MemberOf,WhenChanged,whenCreated -ErrorAction Stop | Out-String -Width 4096
             } catch {
                 return "Error fetching group '${groupName}': $_"
             }
@@ -54,7 +54,7 @@ export class AdClient {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADComputer -Identity "${computerName}" -Properties * -ErrorAction Stop | Out-String -Width 4096
+                Get-ADComputer -Identity "${computerName}" -Properties CN,DistinguishedName,IPv4Address,LastLogonDate,LockedOut,MemberOf,OperatingSystem,OperatingSystemVersion,whenChanged,WhenCreated -ErrorAction Stop | Out-String -Width 4096
             } catch {
                 return "Error fetching computer '${computerName}': $_"
             }
