@@ -16,7 +16,6 @@ export class BrmClient {
     private getCommonScript(): string {
         // Ignore SSL errors in .NET for the session
         return `
-            [System.Net.ServicePointManager]::ServerCertificateValidationCallback = {$true};
             $baseUrl = "${this.baseUrl}";
         `;
     }

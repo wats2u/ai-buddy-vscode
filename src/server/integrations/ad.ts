@@ -16,28 +16,24 @@ export class AdClient {
     private getAdObject(filter: string): Promise<any> {
         // [adsisearcher] automatically uses current user token (Passthrough)
         const script = `
-            try {
-                $searcher = [adsisearcher]"${filter}";
-                ${this.baseDn ? `$searcher.SearchRoot = [adsi]"LDAP://${this.baseDn}";` : ''}
-                $res = $searcher.FindOne();
-                
-                if ($res) {
-                    $props = @{};
-                    $res.Properties.PropertyNames | ForEach-Object {
-                        # Convert to string or array depending on count
-                        $val = $res.Properties[$_];
-                        if ($val.Count -eq 1) {
-                            $props[$_] = $val[0];
-                        } else {
-                            $props[$_] = $val;
-                        }
+            $searcher = [adsisearcher]"${filter}";
+            ${this.baseDn ? `$searcher.SearchRoot = [adsi]"LDAP://${this.baseDn}";` : ''}
+            $res = $searcher.FindOne();
+            
+            if ($res) {
+                $props = @{};
+                $res.Properties.PropertyNames | ForEach-Object {
+                    # Convert to string or array depending on count
+                    $val = $res.Properties[$_];
+                    if ($val.Count -eq 1) {
+                        $props[$_] = $val[0];
+                    } else {
+                        $props[$_] = $val;
                     }
-                    return $props;
                 }
-                return $null;
-            } catch {
-                return $null;
+                return $props;
             }
+            return $null;
         `;
         return this.ps.executeJsonCommand(script);
     }
