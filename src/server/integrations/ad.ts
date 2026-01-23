@@ -61,4 +61,16 @@ export class AdClient {
         `;
         return this.ps.executeCommand(script);
     }
+
+    public async searchAdObject(filter: string): Promise<any> {
+        const script = `
+            ${this.getCommonScript()}
+            try {
+                Get-ADObject -LDAPFilter '${filter}' -Properties * -ErrorAction Stop | Out-String -Width 4096
+            } catch {
+                return "Error searching AD with filter '${filter}': $_"
+            }
+        `;
+        return this.ps.executeCommand(script);
+    }
 }

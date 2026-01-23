@@ -116,3 +116,33 @@ export class GetAdComputerTool implements ITool {
         }
     }
 }
+
+
+export class SearchAdTool implements ITool {
+    name = 'search_ad';
+    description = 'Search Active Directory using an LDAP filter (debug mode: returns raw output).';
+    parameters = {
+        type: 'object',
+        properties: {
+            filter: { type: 'string', description: 'LDAP Filter (e.g. (objectClass=printer))' }
+        },
+        required: ['filter']
+    };
+
+    constructor(private adClient: AdClient) { }
+
+    async execute(args: any): Promise<string> {
+        try {
+            if (!args.filter) return "Error: Filter is required.";
+
+            const result = await this.adClient.searchAdObject(args.filter);
+            if (typeof result === 'string') return result;
+
+            if (!result) return "No objects found matching filter.";
+
+            return JSON.stringify(result, null, 2);
+        } catch (err: any) {
+            return `Error searching AD: ${err.message}`;
+        }
+    }
+}

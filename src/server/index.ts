@@ -47,7 +47,7 @@ const adClient = new AdClient(
 import { VectorStore } from './rag/store';
 import { IngestUrlTool, ResetKnowledgeTool, QueryKnowledgeTool } from './core/tools/implementations/ragTools';
 import { SearchRedmineTool, GetRedmineIssueTool, GetMyRedmineIssuesTool } from './core/tools/implementations/redmineTools';
-import { GetAdUserTool, GetAdGroupTool, GetAdComputerTool } from './core/tools/implementations/adTools'; // AD Tools Import
+import { GetAdUserTool, GetAdGroupTool, GetAdComputerTool, SearchAdTool } from './core/tools/implementations/adTools'; // AD Tools Import
 import { GreylogClient } from './integrations/greylog';
 import { SearchLogsTool } from './core/tools/implementations/greylogTools';
 import { BrmClient } from './integrations/brm'; // BRM Import
@@ -77,6 +77,7 @@ agent.getRegistry().registerTool(new GetMyRedmineIssuesTool(redmineClient));
 agent.getRegistry().registerTool(new GetAdUserTool(adClient));
 agent.getRegistry().registerTool(new GetAdGroupTool(adClient));
 agent.getRegistry().registerTool(new GetAdComputerTool(adClient));
+agent.getRegistry().registerTool(new SearchAdTool(adClient));
 agent.getRegistry().registerTool(new SearchLogsTool(greylogClient));
 agent.getRegistry().registerTool(new GetBrmDeviceTool(brmClient));
 agent.getRegistry().registerTool(new SearchBrmDevicesTool(brmClient));
