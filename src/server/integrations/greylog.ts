@@ -14,7 +14,7 @@ export class GreylogClient {
         this.baseUrl = url.replace(/\/$/, '');
     }
 
-    public async search(filters: { eventId?: string, returnCode?: string, host?: string, message?: string } = {}, days: number = 3): Promise<any[]> {
+    public async search(filters: { eventId?: string, returnCode?: string, host?: string, message?: string } = {}, days: number = 3): Promise<any> {
         const script = `
             $baseUrl = "${this.baseUrl}";
             $days = ${days};
@@ -61,9 +61,10 @@ export class GreylogClient {
                 .replace(/_x000D_/g, '')
                 .replace(/_x000A_/g, '');
 
-            if (html.includes("No Records Found")) return [];
+            if (html.includes("No Records Found")) return "No Records Found in Greylog response.";
 
-            return this.parseHtmlTable(html);
+            // Return raw HTML for debugging
+            return html;
         } catch (error: any) {
             console.error('[Greylog] Search failed:', error.message);
             return [];
