@@ -16,7 +16,19 @@ const DEFAULT_CONFIG = {
     redmineUrl: '',
     redmineApiKey: '',
     redmineUsername: '',
-    redmineProject: ''
+    redmineProject: '',
+    adUrl: '',
+    adBaseDn: '',
+    adUsername: '',
+    adPassword: '',
+    greylogUrl: '',
+    greylogUsername: '',
+    greylogPassword: '',
+    brmUrl: '',
+    brmUsername: '',
+    brmPassword: '',
+    systemPrompt: '',
+    disabledTools: [] as string[]
 };
 
 const App: React.FC = () => {
@@ -90,9 +102,8 @@ const App: React.FC = () => {
     };
 
     const handleNewChat = () => {
-        if (confirm('Start a new chat? Current history will be cleared.')) {
-            socket.emit('new-chat');
-        }
+        setMessages([]); // Optimistic update
+        socket.emit('new-chat');
     };
 
     return (

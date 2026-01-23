@@ -15,13 +15,22 @@ export class Agent {
         },
         'action': {
             systemPrompt: "You are an IT troubleshooting assistant. You can execute tools to fix issues.",
-            tools: ['mock_tool', 'web_search', 'read_url', 'ingest_url', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues']
+            tools: ['web_search', 'read_url', 'ingest_url', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user']
         }
     };
+
+    private overriddenSystemPrompt: string | null = null;
+    private disabledTools: string[] = [];
 
     constructor(llmClient: LiteLMClient) {
         this.llmClient = llmClient;
         this.registry = new ToolRegistry();
+    }
+
+    public updateConfig(systemPrompt: string | null, disabledTools: string[]) {
+        this.overriddenSystemPrompt = systemPrompt;
+        this.disabledTools = disabledTools || [];
+        console.log('Agent config updated:', { systemPrompt: !!systemPrompt, disabledTools: this.disabledTools });
     }
 
     public getRegistry(): ToolRegistry {
@@ -55,8 +64,10 @@ export class Agent {
             // Get Config for current mode
             const config = this.modeConfig[this.currentMode];
 
-            // Filter tools enabled for this mode
-            const enabledTools = this.registry.getTools(config.tools);
+            // Filter tools enabled for this mode AND not disabled by user
+            const allowedTools = config.tools.filter(t => !this.disabledTools.includes(t));
+            const enabledTools = this.registry.getTools(allowedTools);
+
             const toolDefinitions = enabledTools.map(t => ({
                 type: 'function',
                 function: {
@@ -67,8 +78,11 @@ export class Agent {
             }));
 
             // Prepare Messages
+            // Use overridden system prompt if available, otherwise default
+            const systemPrompt = this.overriddenSystemPrompt || config.systemPrompt;
+
             const messages: IMessage[] = [
-                { role: 'system', content: config.systemPrompt },
+                { role: 'system', content: systemPrompt },
                 ...this.history
             ];
 

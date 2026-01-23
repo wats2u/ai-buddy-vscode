@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, X, Save, Trash2, Database, Kanban } from 'lucide-react';
+import { Settings, X, Save, Trash2, Database, Kanban, Key, Globe, Terminal, Cpu, Search, Server, Wrench } from 'lucide-react';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -10,35 +10,100 @@ interface SettingsModalProps {
     onIngestUrl: (url: string) => void;
 }
 
+const AVAILABLE_TOOLS = {
+    general: [
+        { id: 'web_search', name: 'Web Search' },
+        { id: 'read_url', name: 'Read URL Content' }
+    ],
+    redmine: [
+        { id: 'search_redmine_issues', name: 'Search Tickets' },
+        { id: 'get_redmine_issue', name: 'Get Ticket Details' },
+        { id: 'get_my_issues', name: 'Get My Issues' }
+    ],
+    ad: [
+        { id: 'get_ad_user', name: 'Get AD User' },
+        { id: 'get_ad_group', name: 'Get AD Group' },
+        { id: 'get_ad_computer', name: 'Get AD Computer' }
+    ],
+    greylog: [
+        { id: 'search_logs', name: 'Search Logs' }
+    ],
+    brm: [
+        { id: 'get_brm_device', name: 'Get Device by Name' },
+        { id: 'search_brm_devices', name: 'Search Devices' },
+        { id: 'get_brm_user', name: 'Get User Account' }
+    ],
+    knowledge: [
+        { id: 'ingest_url', name: 'Ingest URL' },
+        { id: 'query_knowledge', name: 'Query Knowledge' },
+        { id: 'reset_knowledge', name: 'Reset Knowledge' }
+    ]
+};
+
 export const SettingsModal: React.FC<SettingsModalProps> = ({
     isOpen, onClose, onSave, currentConfig, onResetKnowledge, onIngestUrl
 }) => {
-    // LLM Config
-    const [url, setUrl] = useState(currentConfig.url);
-    const [apiKey, setApiKey] = useState(currentConfig.apiKey);
-    const [model, setModel] = useState(currentConfig.model);
-    const [embeddingModel, setEmbeddingModel] = useState(currentConfig.embeddingModel);
+    const [activeTab, setActiveTab] = useState('general');
 
-    // Redmine Config
-    const [redmineUrl, setRedmineUrl] = useState(currentConfig.redmineUrl || '');
-    const [redmineApiKey, setRedmineApiKey] = useState(currentConfig.redmineApiKey || '');
-    const [redmineUsername, setRedmineUsername] = useState(currentConfig.redmineUsername || '');
-    const [redmineProject, setRedmineProject] = useState(currentConfig.redmineProject || '');
+    // State
+    const [url, setUrl] = useState('');
+    const [apiKey, setApiKey] = useState('');
+    const [model, setModel] = useState('');
+    const [embeddingModel, setEmbeddingModel] = useState('');
 
-    // Manual Ingestion State
+    // Integrations
+    const [redmineUrl, setRedmineUrl] = useState('');
+    const [redmineApiKey, setRedmineApiKey] = useState('');
+    const [redmineUsername, setRedmineUsername] = useState('');
+    const [redmineProject, setRedmineProject] = useState('');
+
+    const [adUrl, setAdUrl] = useState('');
+    const [adBaseDn, setAdBaseDn] = useState('');
+    const [adUsername, setAdUsername] = useState('');
+    const [adPassword, setAdPassword] = useState('');
+
+    const [greylogUrl, setGreylogUrl] = useState('');
+    const [greylogUsername, setGreylogUsername] = useState('');
+    const [greylogPassword, setGreylogPassword] = useState('');
+
+    const [brmUrl, setBrmUrl] = useState('');
+    const [brmUsername, setBrmUsername] = useState('');
+    const [brmPassword, setBrmPassword] = useState('');
+
+    // Customization
+    const [systemPrompt, setSystemPrompt] = useState('');
+    const [disabledTools, setDisabledTools] = useState<string[]>([]);
+
+    // Data
     const [manualIngestUrl, setManualIngestUrl] = useState('');
 
     useEffect(() => {
         if (isOpen) {
-            setUrl(currentConfig.url);
-            setApiKey(currentConfig.apiKey);
-            setModel(currentConfig.model);
+            setUrl(currentConfig.url || '');
+            setApiKey(currentConfig.apiKey || '');
+            setModel(currentConfig.model || '');
             setEmbeddingModel(currentConfig.embeddingModel || 'text-embedding-ada-002');
 
             setRedmineUrl(currentConfig.redmineUrl || '');
             setRedmineApiKey(currentConfig.redmineApiKey || '');
             setRedmineUsername(currentConfig.redmineUsername || '');
             setRedmineProject(currentConfig.redmineProject || '');
+
+            setAdUrl(currentConfig.adUrl || '');
+            setAdBaseDn(currentConfig.adBaseDn || '');
+            setAdUsername(currentConfig.adUsername || '');
+            setAdPassword(currentConfig.adPassword || '');
+
+            setGreylogUrl(currentConfig.greylogUrl || '');
+            setGreylogUsername(currentConfig.greylogUsername || '');
+            setGreylogPassword(currentConfig.greylogPassword || '');
+
+            setBrmUrl(currentConfig.brmUrl || '');
+            setBrmUsername(currentConfig.brmUsername || '');
+            setBrmPassword(currentConfig.brmPassword || '');
+
+            setSystemPrompt(currentConfig.systemPrompt || '');
+            setDisabledTools(currentConfig.disabledTools || []);
         }
     }, [isOpen, currentConfig]);
 
@@ -47,7 +112,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const handleSave = () => {
         onSave({
             url, apiKey, model, embeddingModel,
-            redmineUrl, redmineApiKey, redmineUsername, redmineProject
+            redmineUrl, redmineApiKey, redmineUsername, redmineProject,
+            adUrl, adBaseDn, adUsername, adPassword,
+            greylogUrl, greylogUsername, greylogPassword,
+            brmUrl, brmUsername, brmPassword,
+            systemPrompt, disabledTools
         });
         onClose();
     };
@@ -55,83 +124,226 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const handleIngestClick = () => {
         if (manualIngestUrl) {
             onIngestUrl(manualIngestUrl);
-            setManualIngestUrl(''); // Clear input
+            setManualIngestUrl('');
         }
     };
 
+    const toggleTool = (toolId: string) => {
+        setDisabledTools(prev =>
+            prev.includes(toolId)
+                ? prev.filter(t => t !== toolId)
+                : [...prev, toolId]
+        );
+    };
+
+    // Helper to render tool toggles for a category
+    const renderToolToggles = (category: keyof typeof AVAILABLE_TOOLS) => (
+        <div className="tool-toggles-section">
+            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#666', marginBottom: '8px' }}>Enabled Tools</div>
+            <div className="tools-grid-mini">
+                {AVAILABLE_TOOLS[category].map(tool => (
+                    <div key={tool.id} className="tool-item">
+                        <input
+                            type="checkbox"
+                            id={`tool-${tool.id}`}
+                            checked={!disabledTools.includes(tool.id)}
+                            onChange={() => toggleTool(tool.id)}
+                        />
+                        <label htmlFor={`tool-${tool.id}`}>{tool.name}</label>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+
+    const tabs = [
+        { id: 'general', label: 'General', icon: <Globe size={16} /> },
+        { id: 'integrations', label: 'Integrations', icon: <Server size={16} /> },
+        { id: 'system', label: 'System', icon: <Terminal size={16} /> },
+        { id: 'data', label: 'Data', icon: <Database size={16} /> },
+    ];
+
     return (
         <div className="modal-overlay">
-            <div className="modal-content">
+            <div className="modal-content large">
                 <div className="modal-header">
-                    <h2><Settings size={20} style={{ marginRight: '8px' }} /> Configuration</h2>
+                    <h2><Settings size={20} style={{ marginRight: '8px' }} /> Settings</h2>
                     <button onClick={onClose} className="icon-button"><X size={20} /></button>
                 </div>
-                <div className="modal-body">
-                    {/* LLM Config Section */}
-                    <div className="section-header">LLM Connection</div>
-                    <div className="form-group">
-                        <label>LiteLM URL</label>
-                        <input type="text" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://localhost:4000" />
-                    </div>
-                    <div className="form-group">
-                        <label>API Key</label>
-                        <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-..." />
-                    </div>
-                    <div className="form-group">
-                        <label>Chat Model Name</label>
-                        <input type="text" value={model} onChange={(e) => setModel(e.target.value)} placeholder="gpt-3.5-turbo" />
-                    </div>
-                    <div className="form-group">
-                        <label>Embedding Model Name</label>
-                        <input type="text" value={embeddingModel} onChange={(e) => setEmbeddingModel(e.target.value)} placeholder="text-embedding-ada-002" />
-                    </div>
 
-                    <hr className="divider" />
-
-                    {/* Redmine Config Section */}
-                    <div className="section-header"><Kanban size={16} style={{ marginRight: '6px' }} /> Redmine Integration</div>
-                    <div className="form-group">
-                        <label>Redmine Base URL</label>
-                        <input type="text" value={redmineUrl} onChange={(e) => setRedmineUrl(e.target.value)} placeholder="https://redmine.example.com" />
-                    </div>
-                    <div className="form-group">
-                        <label>Redmine API Key</label>
-                        <input type="password" value={redmineApiKey} onChange={(e) => setRedmineApiKey(e.target.value)} placeholder="your-api-key" />
-                    </div>
-                    <div className="form-group">
-                        <label>Redmine Username</label>
-                        <input type="text" value={redmineUsername} onChange={(e) => setRedmineUsername(e.target.value)} placeholder="username" />
-                    </div>
-                    <div className="form-group">
-                        <label>Default Project ID</label>
-                        <input type="text" value={redmineProject} onChange={(e) => setRedmineProject(e.target.value)} placeholder="project-id" />
-                    </div>
-
-                    <hr className="divider" />
-
-                    {/* Knowledge Base Section */}
-                    <div className="section-header">Knowledge Base Controls</div>
-                    <div className="form-group">
-                        <label>Manual Ingest URL</label>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                            <input
-                                type="text"
-                                value={manualIngestUrl}
-                                onChange={(e) => setManualIngestUrl(e.target.value)}
-                                placeholder="https://example.com"
-                                style={{ flex: 1 }}
-                            />
-                            <button onClick={handleIngestClick} className="secondary-button" disabled={!manualIngestUrl}>
-                                <Database size={14} style={{ marginRight: '4px' }} /> Ingest
-                            </button>
-                        </div>
-                    </div>
-                    <div className="form-group">
-                        <label>Dangerous Actions</label>
-                        <button onClick={onResetKnowledge} className="danger-button" style={{ width: '100%' }}>
-                            <Trash2 size={14} style={{ marginRight: '6px' }} /> Reset Knowledge Base
+                <div className="tabs-header">
+                    {tabs.map(tab => (
+                        <button
+                            key={tab.id}
+                            className={`tab-button ${activeTab === tab.id ? 'active' : ''}`}
+                            onClick={() => setActiveTab(tab.id)}
+                        >
+                            {tab.icon} <span>{tab.label}</span>
                         </button>
-                    </div>
+                    ))}
+                </div>
+
+                <div className="modal-body scrollable">
+                    {activeTab === 'general' && (
+                        <>
+                            <div className="section-header">LLM Connection</div>
+                            <div className="form-group">
+                                <label>LiteLM URL</label>
+                                <input type="text" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://localhost:4000" />
+                            </div>
+                            <div className="form-group">
+                                <label>API Key</label>
+                                <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-..." />
+                            </div>
+                            <div className="form-group">
+                                <label>Chat Model</label>
+                                <input type="text" value={model} onChange={(e) => setModel(e.target.value)} placeholder="gpt-3.5-turbo" />
+                            </div>
+                            <div className="form-group">
+                                <label>Embedding Model</label>
+                                <input type="text" value={embeddingModel} onChange={(e) => setEmbeddingModel(e.target.value)} placeholder="text-embedding-ada-002" />
+                            </div>
+
+                            <hr className="divider" />
+                            <div className="section-header"><Wrench size={16} style={{ marginRight: '6px' }} /> Core Tools</div>
+                            {renderToolToggles('general')}
+                        </>
+                    )}
+
+                    {activeTab === 'integrations' && (
+                        <>
+                            <div className="section-header"><Kanban size={16} style={{ marginRight: '6px' }} /> Redmine</div>
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label>URL</label>
+                                    <input type="text" value={redmineUrl} onChange={(e) => setRedmineUrl(e.target.value)} />
+                                </div>
+                                <div className="form-group">
+                                    <label>API Key</label>
+                                    <input type="password" value={redmineApiKey} onChange={(e) => setRedmineApiKey(e.target.value)} />
+                                </div>
+                            </div>
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label>Username</label>
+                                    <input type="text" value={redmineUsername} onChange={(e) => setRedmineUsername(e.target.value)} />
+                                </div>
+                                <div className="form-group">
+                                    <label>Project ID</label>
+                                    <input type="text" value={redmineProject} onChange={(e) => setRedmineProject(e.target.value)} />
+                                </div>
+                            </div>
+                            {renderToolToggles('redmine')}
+
+                            <hr className="divider" />
+                            <div className="section-header"><Key size={16} style={{ marginRight: '6px' }} /> Active Directory</div>
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label>LDAP URL</label>
+                                    <input type="text" value={adUrl} onChange={(e) => setAdUrl(e.target.value)} />
+                                </div>
+                                <div className="form-group">
+                                    <label>Base DN</label>
+                                    <input type="text" value={adBaseDn} onChange={(e) => setAdBaseDn(e.target.value)} />
+                                </div>
+                            </div>
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label>Bind User</label>
+                                    <input type="text" value={adUsername} onChange={(e) => setAdUsername(e.target.value)} />
+                                </div>
+                                <div className="form-group">
+                                    <label>Password</label>
+                                    <input type="password" value={adPassword} onChange={(e) => setAdPassword(e.target.value)} />
+                                </div>
+                            </div>
+                            {renderToolToggles('ad')}
+
+                            <hr className="divider" />
+                            <div className="section-header"><Search size={16} style={{ marginRight: '6px' }} /> Greylog</div>
+                            <div className="form-group">
+                                <label>URL</label>
+                                <input type="text" value={greylogUrl} onChange={(e) => setGreylogUrl(e.target.value)} />
+                            </div>
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label>Username (Optional)</label>
+                                    <input type="text" value={greylogUsername} onChange={(e) => setGreylogUsername(e.target.value)} />
+                                </div>
+                                <div className="form-group">
+                                    <label>Password (Optional)</label>
+                                    <input type="password" value={greylogPassword} onChange={(e) => setGreylogPassword(e.target.value)} />
+                                </div>
+                            </div>
+                            {renderToolToggles('greylog')}
+
+                            <hr className="divider" />
+                            <div className="section-header"><Cpu size={16} style={{ marginRight: '6px' }} /> BRM</div>
+                            <div className="form-group">
+                                <label>URL</label>
+                                <input type="text" value={brmUrl} onChange={(e) => setBrmUrl(e.target.value)} />
+                            </div>
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label>Username (Optional)</label>
+                                    <input type="text" value={brmUsername} onChange={(e) => setBrmUsername(e.target.value)} />
+                                </div>
+                                <div className="form-group">
+                                    <label>Password (Optional)</label>
+                                    <input type="password" value={brmPassword} onChange={(e) => setBrmPassword(e.target.value)} />
+                                </div>
+                            </div>
+                            {renderToolToggles('brm')}
+                        </>
+                    )}
+
+                    {activeTab === 'system' && (
+                        <>
+                            <div className="form-group full-height">
+                                <label>Agent System Prompt</label>
+                                <div className="info-text">
+                                    Override the default behavior. Leave empty to use built-in logic.
+                                </div>
+                                <textarea
+                                    className="code-editor"
+                                    value={systemPrompt}
+                                    onChange={(e) => setSystemPrompt(e.target.value)}
+                                    placeholder="You are an IT assistant..."
+                                    style={{ minHeight: '300px' }}
+                                />
+                            </div>
+                        </>
+                    )}
+
+                    {activeTab === 'data' && (
+                        <>
+                            <div className="section-header">Knowledge Base</div>
+                            <div className="form-group">
+                                <label>Manual Ingest URL</label>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <input
+                                        type="text"
+                                        value={manualIngestUrl}
+                                        onChange={(e) => setManualIngestUrl(e.target.value)}
+                                        placeholder="https://example.com"
+                                        style={{ flex: 1 }}
+                                    />
+                                    <button onClick={handleIngestClick} className="secondary-button" disabled={!manualIngestUrl}>
+                                        <Database size={14} style={{ marginRight: '4px' }} /> Ingest
+                                    </button>
+                                </div>
+                            </div>
+                            {renderToolToggles('knowledge')}
+
+                            <hr className="divider" />
+                            <div className="form-group">
+                                <label style={{ color: '#ff4d4f' }}>Danger Zone</label>
+                                <button onClick={onResetKnowledge} className="danger-button" style={{ width: '100%' }}>
+                                    <Trash2 size={14} style={{ marginRight: '6px' }} /> Reset Knowledge Base
+                                </button>
+                            </div>
+                        </>
+                    )}
                 </div>
 
                 <div className="modal-footer">

@@ -4,7 +4,6 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import { LiteLMClient } from './core/llm/liteLmClient';
 import { Agent } from './core/agent/agent';
-import { MockTool } from './core/tools/implementations/mockTool';
 import { WebSearchTool } from './core/tools/implementations/webSearchTool';
 import { UrlContentTool } from './core/tools/implementations/urlContentTool';
 
@@ -30,6 +29,8 @@ const agent = new Agent(llmClient);
 
 // Initialize Integrations
 import { RedmineClient } from './integrations/redmine';
+import { AdClient } from './integrations/ad'; // AD Import
+
 // Defaults or placeholders
 const redmineClient = new RedmineClient(
     process.env.REDMINE_URL || '',
@@ -38,17 +39,36 @@ const redmineClient = new RedmineClient(
     process.env.REDMINE_PROJECT || ''
 );
 
+const adClient = new AdClient(
+    process.env.AD_URL || '',
+    process.env.AD_BASE_DN || '',
+    process.env.AD_USER || '',
+    process.env.AD_PASS || ''
+);
+
 // Initialize Vector Store
 import { VectorStore } from './rag/store';
 import { IngestUrlTool, ResetKnowledgeTool, QueryKnowledgeTool } from './core/tools/implementations/ragTools';
 import { SearchRedmineTool, GetRedmineIssueTool, GetMyRedmineIssuesTool } from './core/tools/implementations/redmineTools';
+import { GetAdUserTool, GetAdGroupTool, GetAdComputerTool } from './core/tools/implementations/adTools'; // AD Tools Import
+import { GreylogClient } from './integrations/greylog';
+import { SearchLogsTool } from './core/tools/implementations/greylogTools';
+import { BrmClient } from './integrations/brm'; // BRM Import
+import { GetBrmDeviceTool, SearchBrmDevicesTool, GetBrmUserTool } from './core/tools/implementations/brmTools'; // BRM Tools Import
 import path from 'path';
 
+const greylogClient = new GreylogClient(process.env.GREYLOG_URL || 'https://usmgmt117.bethel.jw.org');
+const brmClient = new BrmClient(process.env.BRM_URL || 'https://brm-qa.bethel.jw.org');
+
 // Store data in a local 'data' folder for now
-const vectorStore = new VectorStore(path.join(__dirname, '../../data'));
+const dataDir = process.env.USER_DATA_PATH
+    ? path.join(process.env.USER_DATA_PATH, 'data')
+    : path.join(__dirname, '../../data');
+
+console.log(`Vector Store Path: ${dataDir}`);
+const vectorStore = new VectorStore(dataDir);
 
 // Register Tools
-agent.getRegistry().registerTool(new MockTool());
 agent.getRegistry().registerTool(new WebSearchTool());
 agent.getRegistry().registerTool(new UrlContentTool());
 agent.getRegistry().registerTool(new IngestUrlTool(llmClient, vectorStore));
@@ -57,6 +77,13 @@ agent.getRegistry().registerTool(new QueryKnowledgeTool(llmClient, vectorStore))
 agent.getRegistry().registerTool(new SearchRedmineTool(redmineClient));
 agent.getRegistry().registerTool(new GetRedmineIssueTool(redmineClient));
 agent.getRegistry().registerTool(new GetMyRedmineIssuesTool(redmineClient));
+agent.getRegistry().registerTool(new GetAdUserTool(adClient));
+agent.getRegistry().registerTool(new GetAdGroupTool(adClient));
+agent.getRegistry().registerTool(new GetAdComputerTool(adClient));
+agent.getRegistry().registerTool(new SearchLogsTool(greylogClient));
+agent.getRegistry().registerTool(new GetBrmDeviceTool(brmClient));
+agent.getRegistry().registerTool(new SearchBrmDevicesTool(brmClient));
+agent.getRegistry().registerTool(new GetBrmUserTool(brmClient));
 
 io.on('connection', (socket) => {
     console.log('Client connected');
@@ -83,6 +110,43 @@ io.on('connection', (socket) => {
                 config.redmineProject || ''
             );
             console.log('Redmine configuration updated.');
+        }
+
+        // Update AD Config
+        if (config.adUrl || config.adBaseDn) {
+            adClient.updateConfig(
+                config.adUrl || '',
+                config.adBaseDn || '',
+                config.adUsername || '',
+                config.adPassword || ''
+            );
+            console.log('AD configuration updated.');
+        }
+
+        // Update Greylog Config
+        if (config.greylogUrl) {
+            greylogClient.updateConfig(
+                config.greylogUrl,
+                config.greylogUsername || undefined,
+                config.greylogPassword || undefined
+            );
+            console.log('Greylog configuration updated.');
+        }
+
+        // Update BRM Config
+        if (config.brmUrl) {
+            brmClient.updateConfig(
+                config.brmUrl,
+                config.brmUsername || undefined,
+                config.brmPassword || undefined
+            );
+            console.log('BRM configuration updated.');
+        }
+
+        // Update Agent Customization
+        if (config.systemPrompt !== undefined || config.disabledTools !== undefined) {
+            agent.updateConfig(config.systemPrompt || null, config.disabledTools || []);
+            console.log('Agent customization updated.');
         }
 
         console.log(`Agent reconfigured.`);
@@ -116,7 +180,7 @@ io.on('connection', (socket) => {
     socket.on('new-chat', () => {
         console.log('New chat requested. Clearing history.');
         agent.clearHistory();
-        socket.emit('history', []); // Broadcast empty history
+        io.emit('history', []); // Broadcast empty history to ALL clients
         socket.emit('notification', { type: 'success', message: 'New chat started.' });
     });
 

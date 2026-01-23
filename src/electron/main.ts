@@ -37,18 +37,47 @@ const createWindow = () => {
 
 const startServer = () => {
     // Path to the built server entry point
-    const serverPath = app.isPackaged
-        ? path.join(__dirname, '../server/index.js')
-        : path.join(__dirname, '../../dist/server/index.js');
+    // When unpackaged, we run from dist/server/index.js relative to electron/main.js
+    // When packaged, we need to point to the unpacked asar directory
+
+    let serverPath = '';
+
+    if (app.isPackaged) {
+        // In packed app, dist/server is unpacked to app.asar.unpacked/dist/server
+        serverPath = path.join(process.resourcesPath, 'app.asar.unpacked', 'dist', 'server', 'index.js');
+    } else {
+        serverPath = path.join(__dirname, '../../dist/server/index.js');
+    }
 
     console.log(`Starting server from: ${serverPath}`);
 
+    const userDataPath = app.getPath('userData');
+    console.log(`Server Data Path: ${userDataPath}`);
+
     serverProcess = fork(serverPath, [], {
-        env: { ...process.env, ELECTRON_RUN: 'true' }
+        env: {
+            ...process.env,
+            ELECTRON_RUN: 'true',
+            ELECTRON_RUN_AS_NODE: '1',
+            USER_DATA_PATH: userDataPath
+        },
+        stdio: ['pipe', 'pipe', 'pipe', 'ipc']
+    });
+
+    serverProcess.stdout.on('data', (data: any) => {
+        console.log(`[Server]: ${data}`);
+    });
+
+    serverProcess.stderr.on('data', (data: any) => {
+        console.error(`[Server Error]: ${data}`);
     });
 
     serverProcess.on('message', (msg: any) => {
         console.log('Server message:', msg);
+    });
+
+    serverProcess.on('error', (err: any) => {
+        console.error('Failed to start server:', err);
     });
 };
 

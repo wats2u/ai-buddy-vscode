@@ -1,7 +1,7 @@
 {
   "name": "ai-buddy-vscode",
   "version": "1.0.0",
-  "description": "",
+  "description": "AI-powered IT Troubleshooting Assistant",
   "main": "dist/electron/main.js",
   "engines": {
     "vscode": "^1.80.0"
@@ -33,19 +33,30 @@
     ],
     "directories": {
       "output": "release"
-    }
+    },
+    "asarUnpack": [
+      "dist/server/**/*",
+      "node_modules/**/*"
+    ]
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "AI",
+    "Troubleshooting",
+    "RAG",
+    "Electron"
+  ],
+  "author": "Gavin <gavin@ga5in.com>",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
     "axios": "^1.13.2",
+    "axios-ntlm": "^1.4.6",
     "cheerio": "^1.1.2",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
     "electron-squirrel-startup": "^1.0.1",
     "express": "^5.2.1",
+    "ldapts": "^8.1.3",
     "lucide-react": "^0.562.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
