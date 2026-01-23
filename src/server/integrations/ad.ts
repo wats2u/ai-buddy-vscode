@@ -1,105 +1,57 @@
-import { Client, ClientOptions } from 'ldapts';
+import { PowerShellClient } from '../utils/powershell';
 
 export class AdClient {
-    private client: Client | null = null;
-    private url: string;
-    private baseDn: string;
-    private bindDn: string;
-    private bindPass: string;
+    private ps: PowerShellClient;
+    private baseDn: string = '';
 
-    constructor(url: string, baseDn: string, bindDn: string, bindPass: string) {
-        this.url = url;
-        this.baseDn = baseDn;
-        this.bindDn = bindDn;
-        this.bindPass = bindPass;
+    constructor(baseDn?: string) {
+        this.baseDn = baseDn || '';
+        this.ps = new PowerShellClient();
     }
 
-    public updateConfig(url: string, baseDn: string, bindDn: string, bindPass: string) {
-        this.url = url;
+    public updateConfig(url: string, baseDn: string) {
         this.baseDn = baseDn;
-        this.bindDn = bindDn;
-        this.bindPass = bindPass;
-        // Force reconnection on next request
-        if (this.client) {
-            this.client.unbind().catch(() => { });
-            this.client = null;
-        }
     }
 
-    private async ensureConnection() {
-        if (!this.url) throw new Error("AD URL not configured.");
-
-        if (!this.client) {
-            const options: ClientOptions = {
-                url: this.url,
-                timeout: 5000,
-                connectTimeout: 5000,
-                tlsOptions: { rejectUnauthorized: false } // Only for internal Lab environments
-            };
-
-            this.client = new Client(options);
+    private getAdObject(filter: string): Promise<any> {
+        // [adsisearcher] automatically uses current user token (Passthrough)
+        const script = `
             try {
-                await this.client.bind(this.bindDn, this.bindPass);
-                console.log('Bound to LDAP server');
-            } catch (err) {
-                console.error('LDAP Bind failed:', err);
-                this.client = null;
-                throw err;
+                $searcher = [adsisearcher]"${filter}";
+                ${this.baseDn ? `$searcher.SearchRoot = [adsi]"LDAP://${this.baseDn}";` : ''}
+                $res = $searcher.FindOne();
+                
+                if ($res) {
+                    $props = @{};
+                    $res.Properties.PropertyNames | ForEach-Object {
+                        # Convert to string or array depending on count
+                        $val = $res.Properties[$_];
+                        if ($val.Count -eq 1) {
+                            $props[$_] = $val[0];
+                        } else {
+                            $props[$_] = $val;
+                        }
+                    }
+                    return $props;
+                }
+                return $null;
+            } catch {
+                return $null;
             }
-        }
+        `;
+        return this.ps.executeJsonCommand(script);
     }
 
     public async getUser(username: string): Promise<any> {
-        await this.ensureConnection();
         // sAMAccountName is standard for searching users in AD
-        const filter = `(&(objectClass=user)(sAMAccountName=${username}))`;
-
-        try {
-            const { searchEntries } = await this.client!.search(this.baseDn, {
-                scope: 'sub',
-                filter: filter,
-                attributes: ['cn', 'mail', 'memberOf', 'department', 'title', 'sAMAccountName', 'userPrincipalName']
-            });
-            return searchEntries.length > 0 ? searchEntries[0] : null;
-        } catch (err) {
-            console.error('LDAP getUser failed:', err);
-            return null;
-        }
+        return this.getAdObject(`(&(objectClass=user)(sAMAccountName=${username}))`);
     }
 
     public async getGroup(groupName: string): Promise<any> {
-        await this.ensureConnection();
-        const filter = `(&(objectClass=group)(cn=${groupName}))`;
-
-        try {
-            const { searchEntries } = await this.client!.search(this.baseDn, {
-                scope: 'sub',
-                filter: filter,
-                attributes: ['cn', 'description', 'member']
-            });
-            return searchEntries.length > 0 ? searchEntries[0] : null;
-
-        } catch (err) {
-            console.error('LDAP getGroup failed:', err);
-            return null;
-        }
+        return this.getAdObject(`(&(objectClass=group)(cn=${groupName}))`);
     }
 
     public async getComputer(computerName: string): Promise<any> {
-        await this.ensureConnection();
-        const filter = `(&(objectClass=computer)(cn=${computerName}))`;
-
-        try {
-            const { searchEntries } = await this.client!.search(this.baseDn, {
-                scope: 'sub',
-                filter: filter,
-                attributes: ['cn', 'operatingSystem', 'operatingSystemVersion', 'dNSHostName']
-            });
-            return searchEntries.length > 0 ? searchEntries[0] : null;
-
-        } catch (err) {
-            console.error('LDAP getComputer failed:', err);
-            return null;
-        }
+        return this.getAdObject(`(&(objectClass=computer)(cn=${computerName}))`);
     }
 }

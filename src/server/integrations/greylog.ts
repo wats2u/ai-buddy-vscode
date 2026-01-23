@@ -1,154 +1,66 @@
-import axios from 'axios';
-import { NtlmClient } from 'axios-ntlm';
 import * as cheerio from 'cheerio';
-import * as https from 'https';
+import { PowerShellClient } from '../utils/powershell';
 
 export class GreylogClient {
-    private client: any; // axios instance
+    private ps: PowerShellClient;
     private baseUrl: string;
-    private cookies: Map<string, string> = new Map();
 
-    constructor(baseUrl: string, username?: string, password?: string) {
-        this.baseUrl = baseUrl.replace(/\/$/, ''); // Remove trailing slash
-
-        // Default cookies from PS script (still useful for session/filters)
-        this.cookies.set('searchfilter', 'off');
-        this.cookies.set('linesperpage', '100');
-
-        // Setup initial client
-        this.createClient(username, password);
+    constructor(baseUrl: string) {
+        this.baseUrl = baseUrl.replace(/\/$/, '');
+        this.ps = new PowerShellClient();
     }
 
-    private createClient(username?: string, password?: string) {
-        if (username && password) {
-            let domain = '';
-            let user = username;
-            if (username.includes('\\')) {
-                [domain, user] = username.split('\\');
-            }
-
-            this.client = NtlmClient(
-                { username: user, password, domain },
-                {
-                    baseURL: this.baseUrl,
-                    httpsAgent: new https.Agent({ rejectUnauthorized: false })
-                }
-            );
-        } else {
-            this.client = axios.create({
-                baseURL: this.baseUrl,
-                httpsAgent: new https.Agent({ rejectUnauthorized: false })
-            });
-        }
-    }
-
-    public updateConfig(url: string, username?: string, password?: string) {
+    public updateConfig(url: string) {
         this.baseUrl = url.replace(/\/$/, '');
-        this.createClient(username, password);
-
-        // Reset defaults
-        this.cookies.clear();
-        this.cookies.set('searchfilter', 'off');
-        this.cookies.set('linesperpage', '100');
-    }
-
-    private getCookieHeader(): string {
-        return Array.from(this.cookies.entries())
-            .map(([k, v]) => `${k}=${v}`)
-            .join('; ');
-    }
-
-    private updateCookiesFromResponse(headers: any) {
-        const setCookie = headers['set-cookie'];
-        if (setCookie) {
-            const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-            cookies.forEach((c: string) => {
-                const parts = c.split(';');
-                if (parts.length > 0) {
-                    const [name, value] = parts[0].split('=');
-                    if (name && value) {
-                        this.cookies.set(name.trim(), value.trim());
-                    }
-                }
-            });
-        }
-    }
-
-    private async makeRequest(method: string, url: string, config: any = {}): Promise<any> {
-        // Inject cookies
-        if (!config.headers) config.headers = {};
-        config.headers['Cookie'] = this.getCookieHeader();
-
-        // For NTLM, we use the client instance directly
-        // NtlmClient wrapper generally handles GET/POST methods matching axios signature
-        let response;
-        if (method.toLowerCase() === 'get') {
-            response = await this.client.get(url, config);
-        } else {
-            response = await this.client.post(url, config.data, config);
-        }
-
-        this.updateCookiesFromResponse(response.headers);
-        return response;
-    }
-
-    private async ensureSession() {
-        if (!this.baseUrl) throw new Error("Greylog URL not configured.");
-
-        // 1. Initial Visit (Triggers NTLM + Sets PHPSESSID)
-        console.log(`[Greylog] Getting initial session from ${this.baseUrl}/search/`);
-        try {
-            await this.makeRequest('get', '/search/');
-        } catch (error: any) {
-            console.error('[Greylog] Initial session attempt failed:', error.message);
-            // We proceed, as sometimes NTLM handshake 401s are swallowed or handled internally
-        }
     }
 
     public async search(query: string, days: number = 3): Promise<any[]> {
-        await this.ensureSession();
+        const script = `
+            [System.Net.ServicePointManager]::ServerCertificateValidationCallback = {$true};
+            $baseUrl = "${this.baseUrl}";
+            $days = ${days};
+            $query = "${query}";
 
-        const startDate = new Date();
-        startDate.setDate(startDate.getDate() - days);
-        const endDate = new Date();
+            # Calculate dates
+            $endDate = Get-Date;
+            $startDate = $endDate.AddDays(-$days);
+            $startStr = $startDate.ToString("yyyy-MM-dd");
+            $endStr = $endDate.ToString("yyyy-MM-dd");
 
-        const formatDate = (d: Date) => d.toISOString().split('T')[0]; // yyyy-MM-dd
-        const startStr = formatDate(startDate);
-        const endStr = formatDate(endDate);
+            # 1. Init Session
+            try {
+                Invoke-WebRequest -Uri "$baseUrl/search/" -SessionVariable "sess" -UseDefaultCredentials | Out-Null;
+            } catch {
+                # Ignore initial 401/403 if it happens but session is established, or just continue
+                # In PS, 401 might throw. We can try enabling it.
+            }
 
-        const encodedQuery = encodeURIComponent(query);
-        // Note: axios-ntlm resolves relative to baseURL
-        const searchUrl = `/search/?txtsearch=${encodedQuery}&mystartdate=${startStr}&myenddate=${endStr}`;
+            # 2. Visit Search Page
+            $encodedQuery = [System.Uri]::EscapeDataString($query);
+            $searchUrl = "$baseUrl/search/?txtsearch=$encodedQuery&mystartdate=$startStr&myenddate=$endStr";
+            try {
+                Invoke-WebRequest -Uri $searchUrl -WebSession $sess -UseDefaultCredentials | Out-Null;
+            } catch { }
 
-        console.log(`[Greylog] Visiting search page...`);
+            # 3. Get AJAX Results
+            $ajaxUrl = "$baseUrl/search/ex1.php?useajax=true";
+            try {
+                $response = Invoke-WebRequest -Uri $ajaxUrl -WebSession $sess -UseDefaultCredentials -Headers @{ "X-Requested-With" = "XMLHttpRequest" };
+                return $response.Content;
+            } catch {
+                return "";
+            }
+        `;
 
-        // 2. Visit Search Page into session
         try {
-            await this.makeRequest('get', searchUrl);
-        } catch (error: any) {
-            console.error('[Greylog] Search page visit failed:', error.message);
-        }
-
-        // 3. AJAX Request
-        const ajaxUrl = `/search/ex1.php?useajax=true`;
-        console.log(`[Greylog] Making AJAX request...`);
-
-        try {
-            const ajaxResp = await this.makeRequest('get', ajaxUrl, {
-                headers: {
-                    "X-Requested-With": "XMLHttpRequest",
-                    "Accept": "*/*"
-                }
-            });
-
-            const html = ajaxResp.data;
+            const html = await this.ps.executeCommand(script);
+            if (!html || typeof html !== 'string') return [];
             if (html.includes("No Records Found")) return [];
 
             return this.parseHtmlTable(html);
-
         } catch (error: any) {
-            console.error('[Greylog] AJAX request failed:', error.message);
-            throw new Error(`Failed to get results: ${error.message}`);
+            console.error('[Greylog] Search failed:', error.message);
+            return [];
         }
     }
 

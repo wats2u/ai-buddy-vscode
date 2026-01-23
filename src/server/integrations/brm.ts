@@ -1,84 +1,33 @@
-import axios from 'axios';
-import { NtlmClient } from 'axios-ntlm';
-import * as https from 'https';
+import { PowerShellClient } from '../utils/powershell';
 
 export class BrmClient {
-    private client: any; // axios instance
+    private ps: PowerShellClient;
     private baseUrl: string;
 
-    constructor(baseUrl: string, username?: string, password?: string) {
+    constructor(baseUrl: string) {
         this.baseUrl = baseUrl.replace(/\/$/, '');
-        this.client = axios.create({
-            baseURL: this.baseUrl,
-            httpsAgent: new https.Agent({ rejectUnauthorized: false }),
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            }
-        });
-
-        if (username && password) {
-            // Apply NTLM
-            // Extract domain if present (DOMAIN\User or User@Domain)
-            let domain = '';
-            let user = username;
-
-            if (username.includes('\\')) {
-                [domain, user] = username.split('\\');
-            }
-
-            this.client = NtlmClient(
-                { username: user, password, domain },
-                {
-                    baseURL: this.baseUrl,
-                    httpsAgent: new https.Agent({ rejectUnauthorized: false }),
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    }
-                }
-            );
-        }
+        this.ps = new PowerShellClient();
     }
 
-    public updateConfig(url: string, username?: string, password?: string) {
+    public updateConfig(url: string) {
         this.baseUrl = url.replace(/\/$/, '');
+    }
 
-        if (username && password) {
-            let domain = '';
-            let user = username;
-            if (username.includes('\\')) {
-                [domain, user] = username.split('\\');
-            }
-
-            this.client = NtlmClient(
-                { username: user, password, domain },
-                {
-                    baseURL: this.baseUrl,
-                    httpsAgent: new https.Agent({ rejectUnauthorized: false }),
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    }
-                }
-            );
-        } else {
-            // Fallback to plain axios if creds cleared (though BRM requires Auth)
-            this.client = axios.create({
-                baseURL: this.baseUrl,
-                httpsAgent: new https.Agent({ rejectUnauthorized: false }),
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                }
-            });
-        }
+    private getCommonScript(): string {
+        // Ignore SSL errors in .NET for the session
+        return `
+            [System.Net.ServicePointManager]::ServerCertificateValidationCallback = {$true};
+            $baseUrl = "${this.baseUrl}";
+        `;
     }
 
     public async getBranches(): Promise<any[]> {
+        const script = `
+            ${this.getCommonScript()}
+            Invoke-RestMethod -Uri "$baseUrl/core/settings/branches/list" -Method Get -UseDefaultCredentials
+        `;
         try {
-            const response = await this.client.get('/core/settings/branches/list');
-            return response.data;
+            return await this.ps.executeJsonCommand(script) || [];
         } catch (error: any) {
             console.error('BRM getBranches failed:', error.message);
             return [];
@@ -86,20 +35,33 @@ export class BrmClient {
     }
 
     public async getDeviceByName(deviceName: string, branchId: number = 103): Promise<any> {
+        const script = `
+            ${this.getCommonScript()}
+            try {
+                Invoke-RestMethod -Uri "$baseUrl/core/branches/${branchId}/devices/${deviceName}" -Method Get -UseDefaultCredentials
+            } catch {
+                return $null
+            }
+        `;
         try {
-            const response = await this.client.get(`/core/branches/${branchId}/devices/${deviceName}`);
-            return response.data;
+            return await this.ps.executeJsonCommand(script);
         } catch (error: any) {
-            // Check status code for 404
-            console.error(`BRM getDeviceByName(${deviceName}) failed:`, error.response?.status, error.message);
+            console.error(`BRM getDeviceByName(${deviceName}) failed:`, error.message);
             return null;
         }
     }
 
     public async getDeviceBySerialNumber(serialNumber: string, branchId: number = 103): Promise<any> {
+        const script = `
+            ${this.getCommonScript()}
+            try {
+                 Invoke-RestMethod -Uri "$baseUrl/core/branches/${branchId}/devices/serialnumber/${serialNumber}" -Method Get -UseDefaultCredentials
+            } catch {
+                return $null
+            }
+        `;
         try {
-            const response = await this.client.get(`/core/branches/${branchId}/devices/serialnumber/${serialNumber}`);
-            return response.data;
+            return await this.ps.executeJsonCommand(script);
         } catch (error: any) {
             console.error(`BRM getDeviceBySerialNumber(${serialNumber}) failed:`, error.message);
             return null;
@@ -107,14 +69,16 @@ export class BrmClient {
     }
 
     public async getUserAccount(accountName: string, domain: string = 'bethel'): Promise<any> {
+        const script = `
+            ${this.getCommonScript()}
+            try {
+                Invoke-RestMethod -Uri "$baseUrl/core/accounts?domain=${domain}&accountName=${accountName}" -Method Get -UseDefaultCredentials
+            } catch {
+                return $null
+            }
+        `;
         try {
-            const response = await this.client.get(`/core/accounts`, {
-                params: {
-                    domain,
-                    accountName
-                }
-            });
-            return response.data;
+            return await this.ps.executeJsonCommand(script);
         } catch (error: any) {
             console.error(`BRM getUserAccount(${accountName}) failed:`, error.message);
             return null;
@@ -122,23 +86,25 @@ export class BrmClient {
     }
 
     public async searchDevices(filter: string, branchId: number = 103, activeOnly: boolean = true): Promise<any> {
+        const script = `
+            ${this.getCommonScript()}
+            $body = @{
+                filter = "${filter}"
+                pageNumber = 1
+                rowCount = 25
+                sortOrder = "Asc"
+                sortColumn = "Name"
+                searchFilters = @()
+            } | ConvertTo-Json
+
+            try {
+                Invoke-RestMethod -Uri "$baseUrl/core/branches/${branchId}/devices/search?activeOnly=$${activeOnly}" -Method Post -Body $body -ContentType "application/json" -UseDefaultCredentials
+            } catch {
+                return @{ totalResults = 0; devices = @() }
+            }
+        `;
         try {
-            // NtlmClient might behave slightly differently with POST, verify signature
-            // NtlmClient returns an axios instance, so api is same.
-
-            const body = {
-                filter,
-                pageNumber: 1,
-                rowCount: 25,
-                sortOrder: 'Asc',
-                sortColumn: 'Name',
-                searchFilters: []
-            };
-
-            const response = await this.client.post(`/core/branches/${branchId}/devices/search`, body, {
-                params: { activeOnly }
-            });
-            return response.data;
+            return await this.ps.executeJsonCommand(script);
         } catch (error: any) {
             console.error(`BRM searchDevices(${filter}) failed:`, error.message);
             return { totalResults: 0, devices: [] };
