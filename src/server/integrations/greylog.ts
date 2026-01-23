@@ -15,35 +15,42 @@ export class GreylogClient {
     }
 
     public async search(filters: { eventId?: string, returnCode?: string, host?: string, message?: string } = {}, days: number = 3): Promise<any> {
+        // Calculate dates in TS (avoid PS locale/CLM issues)
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(endDate.getDate() - days);
+
+        const formatDate = (date: Date) => date.toISOString().split('T')[0];
+        const startStr = formatDate(startDate);
+        const endStr = formatDate(endDate);
+
+        // Build Query in TS
+        const queryParts: string[] = [];
+        if (filters.eventId) queryParts.push(`@eventid=${filters.eventId}`);
+        if (filters.returnCode) queryParts.push(`@returncode=${filters.returnCode}`);
+        if (filters.host) queryParts.push(`@host=${filters.host}`);
+        if (filters.message) queryParts.push(`@message=${filters.message}`);
+
+        let query = queryParts.join(" ");
+        if (!query) query = "*";
+
+        // Encode in TS
+        const encodedQuery = encodeURIComponent(query);
+
+        // Construct full URL in TS to be safe
+        const searchUrl = `${this.baseUrl}/search/?txtsearch=${encodedQuery}&mystartdate=${startStr}&myenddate=${endStr}`;
+
         const script = `
-            $baseUrl = "${this.baseUrl}";
-            $days = ${days};
+            $searchUrl = "${searchUrl}";
             
-            # Build Query
-            $queryParts = @()
-            ${filters.eventId ? `$queryParts += "@eventid=${filters.eventId}"` : ''}
-            ${filters.returnCode ? `$queryParts += "@returncode=${filters.returnCode}"` : ''}
-            ${filters.host ? `$queryParts += "@host=${filters.host}"` : ''}
-            ${filters.message ? `$queryParts += "@message=${filters.message}"` : ''}
-            
-            $query = if ($queryParts.Count -gt 0) { $queryParts -join " " } else { "*" }
-
-            # Calculate dates
-            $endDate = Get-Date;
-            $startDate = $endDate.AddDays(-$days);
-            $startStr = $startDate.ToString("yyyy-MM-dd");
-            $endStr = $endDate.ToString("yyyy-MM-dd");
-
             # 1. Init Session
             try {
-                Invoke-WebRequest -Uri "$baseUrl/search/" -SessionVariable "sess" -UseDefaultCredentials | Out-Null;
+                Invoke-WebRequest -Uri "${this.baseUrl}/search/" -SessionVariable "sess" -UseDefaultCredentials | Out-Null;
             } catch {
                 # Ignore initial 401/403
             }
 
             # 2. Visit Search Page and Return Content
-            $encodedQuery = [System.Uri]::EscapeDataString($query);
-            $searchUrl = "$baseUrl/search/?txtsearch=$encodedQuery&mystartdate=$startStr&myenddate=$endStr";
             try {
                 $response = Invoke-WebRequest -Uri $searchUrl -WebSession $sess -UseDefaultCredentials;
                 return $response.Content;
