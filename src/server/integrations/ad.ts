@@ -66,7 +66,7 @@ export class AdClient {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADObject -LDAPFilter '${filter}' -Properties CN,DistinguishedName,DisplayNameWhenChanged,whenCreated -ErrorAction Stop | Out-String -Width 4096
+                Get-ADObject -LDAPFilter '${filter}' -Properties CN,DistinguishedName,DisplayName,WhenChanged,whenCreated -ErrorAction Stop | Out-String -Width 4096
             } catch {
                 return "Error searching AD with filter '${filter}': $_"
             }
