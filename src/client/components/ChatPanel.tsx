@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Settings } from 'lucide-react';
+import { Settings, PlusCircle, MessageSquare } from 'lucide-react';
 import { IMessage } from '../../server/core/types';
 import { MessageBubble } from './MessageBubble';
 
@@ -7,9 +7,10 @@ interface ChatPanelProps {
     messages: IMessage[];
     onSendMessage: (text: string) => void;
     onOpenSettings: () => void;
+    onNewChat: () => void;
 }
 
-export const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, onOpenSettings }) => {
+export const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, onOpenSettings, onNewChat }) => {
     const [inputValue, setInputValue] = React.useState('');
     const [isLoading, setIsLoading] = React.useState(false);
 
@@ -36,14 +37,33 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, o
 
     return (
         <div className="chat-container">
+            {/* Header */}
+            <header className="chat-header" style={{
+                display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+                padding: '10px 20px', borderBottom: '1px solid #333', backgroundColor: '#1e1e1e'
+            }}>
+                <div style={{ display: 'flex', alignItems: 'center', fontWeight: 'bold', fontSize: '1.2em' }}>
+                    <MessageSquare size={20} style={{ marginRight: '8px', color: '#007acc' }} />
+                    AI Buddy
+                </div>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                    <button onClick={onNewChat} className="icon-button" title="New Chat" style={{ color: '#4caf50' }}>
+                        <PlusCircle size={20} />
+                    </button>
+                    <button onClick={onOpenSettings} className="icon-button" title="Settings">
+                        <Settings size={20} />
+                    </button>
+                </div>
+            </header>
+
             <div className="message-list">
                 {messages.length === 0 && (
-                    <div style={{ padding: '2rem', textAlign: 'center', color: '#666' }}>
+                    <div style={{ padding: '2rem', textAlign: 'center', color: '#666', marginTop: '20%' }}>
                         <h3>Welcome to AI Buddy</h3>
-                        <p>Configure your model settings or start chatting below.</p>
-                        <button onClick={onOpenSettings} style={{ marginTop: '1rem', width: 'auto', margin: '1rem auto' }}>
-                            <Settings size={16} style={{ marginRight: '6px' }} /> Configure
-                        </button>
+                        <p>Detailed, Agentic, Local.</p>
+                        <p style={{ fontSize: '0.9em', marginTop: '10px' }}>
+                            Configure your LLM in <Settings size={12} style={{ display: 'inline' }} /> Settings.
+                        </p>
                     </div>
                 )}
                 {messages.map((msg, idx) => (
@@ -57,15 +77,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, o
                     </div>
                 )}
             </div>
+
             <div className="input-area">
-                <button onClick={onOpenSettings} className="icon-button" title="Settings">
-                    <Settings size={20} />
-                </button>
                 <textarea
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder="Ask AI Buddy..."
+                    placeholder="Ask AI Buddy (e.g., 'Search Redmine for...')"
                     rows={1}
                 />
                 <button onClick={handleSend} disabled={isLoading || !inputValue.trim()}>

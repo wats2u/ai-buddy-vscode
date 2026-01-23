@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import remarkGfm from 'remark-gfm';
-import { User, Bot, FileCode, Terminal } from 'lucide-react';
+import { User, Bot, FileCode, Terminal, BrainCircuit } from 'lucide-react'; // Added BrainCircuit
 import { IMessage } from '../../server/core/types';
 
 interface MessageBubbleProps {
@@ -42,17 +42,38 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
     };
 
     if (isTool) {
+        // Collapsible Tool Output
         return (
             <div className={`message-bubble tool`}>
                 <div className="avatar tool-avatar">
                     <Terminal size={16} />
                 </div>
-                <div className="message-content">
-                    <div className="tool-header">Tool Output</div>
-                    <pre className="tool-output">{message.content}</pre>
+                <div className="message-content" style={{ width: '100%' }}>
+                    <details open={false}>
+                        <summary style={{ cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center' }}>
+                            Tool Output
+                            <span style={{ fontSize: '0.8em', marginLeft: '10px', color: '#888', fontWeight: 'normal' }}>
+                                (Click to expand)
+                            </span>
+                        </summary>
+                        <pre className="tool-output" style={{ marginTop: '10px' }}>{message.content}</pre>
+                    </details>
                 </div>
             </div>
         );
+    }
+
+    // Process Thinking Blocks for Assistant
+    let contentToRender = message.content || '';
+    let thoughtContent: string | null = null;
+
+    if (!isUser && contentToRender.includes('<think>')) {
+        const thinkMatch = contentToRender.match(/<think>([\s\S]*?)<\/think>/);
+        if (thinkMatch) {
+            thoughtContent = thinkMatch[1].trim();
+            // Remove the think block from the main content to render
+            contentToRender = contentToRender.replace(/<think>[\s\S]*?<\/think>/, '').trim();
+        }
     }
 
     return (
@@ -61,11 +82,24 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 {isUser ? <User size={16} /> : <Bot size={16} />}
             </div>
             <div className="message-content">
+                {/* Render Thought Block if present */}
+                {thoughtContent && (
+                    <details className="thinking-block" open={false} style={{ marginBottom: '1rem', borderLeft: '3px solid #666', paddingLeft: '1rem' }}>
+                        <summary style={{ cursor: 'pointer', color: '#888', display: 'flex', alignItems: 'center', fontSize: '0.9em' }}>
+                            <BrainCircuit size={14} style={{ marginRight: '6px' }} />
+                            Thought Process
+                        </summary>
+                        <div style={{ color: '#aaa', fontSize: '0.9em', marginTop: '0.5rem', whiteSpace: 'pre-wrap' }}>
+                            {thoughtContent}
+                        </div>
+                    </details>
+                )}
+
                 <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     components={components}
                 >
-                    {message.content || ''}
+                    {contentToRender}
                 </ReactMarkdown>
             </div>
         </div>

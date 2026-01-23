@@ -11,7 +11,12 @@ const socket = io('http://localhost:3001');
 const DEFAULT_CONFIG = {
     url: 'http://localhost:4000',
     apiKey: 'sk-test',
-    model: 'gpt-3.5-turbo'
+    model: 'gpt-3.5-turbo',
+    embeddingModel: 'text-embedding-ada-002',
+    redmineUrl: '',
+    redmineApiKey: '',
+    redmineUsername: '',
+    redmineProject: ''
 };
 
 const App: React.FC = () => {
@@ -40,9 +45,15 @@ const App: React.FC = () => {
             setMessages(history);
         }
 
+        function onNotification(data: { type: 'success' | 'error', message: string }) {
+            // Simple alert for now, could be a toast later
+            alert(`${data.type.toUpperCase()}: ${data.message}`);
+        }
+
         socket.on('connect', onConnect);
         socket.on('disconnect', onDisconnect);
         socket.on('history', onHistory);
+        socket.on('notification', onNotification);
 
         // If already connected when mounting
         if (socket.connected) {
@@ -53,17 +64,35 @@ const App: React.FC = () => {
             socket.off('connect', onConnect);
             socket.off('disconnect', onDisconnect);
             socket.off('history', onHistory);
+            socket.off('notification', onNotification);
         };
-    }, []); // Run only on mount, but config update handles re-emit
+    }, []);
 
-    const handleSaveConfig = (newConfig: typeof DEFAULT_CONFIG) => {
-        setConfig(newConfig);
-        localStorage.setItem('ai_buddy_config', JSON.stringify(newConfig));
-        socket.emit('configure', newConfig);
+    const handleSaveConfig = (newConfig: any) => {
+        const fullConfig = { ...DEFAULT_CONFIG, ...newConfig };
+        setConfig(fullConfig);
+        localStorage.setItem('ai_buddy_config', JSON.stringify(fullConfig));
+        socket.emit('configure', fullConfig);
+    };
+
+    const handleResetKnowledge = () => {
+        if (confirm('Are you sure you want to delete all knowledge? This cannot be undone.')) {
+            socket.emit('reset-knowledge');
+        }
+    };
+
+    const handleIngestUrl = (url: string) => {
+        socket.emit('ingest-url', { url });
     };
 
     const sendMessage = (text: string) => {
         socket.emit('message', { text });
+    };
+
+    const handleNewChat = () => {
+        if (confirm('Start a new chat? Current history will be cleared.')) {
+            socket.emit('new-chat');
+        }
     };
 
     return (
@@ -72,6 +101,7 @@ const App: React.FC = () => {
                 messages={messages}
                 onSendMessage={sendMessage}
                 onOpenSettings={() => setIsSettingsOpen(true)}
+                onNewChat={handleNewChat}
             />
 
             <SettingsModal
@@ -79,6 +109,8 @@ const App: React.FC = () => {
                 onClose={() => setIsSettingsOpen(false)}
                 onSave={handleSaveConfig}
                 currentConfig={config}
+                onResetKnowledge={handleResetKnowledge}
+                onIngestUrl={handleIngestUrl}
             />
 
             {!isConnected && <div className="status-bar disconnected">Disconnected from Server</div>}
