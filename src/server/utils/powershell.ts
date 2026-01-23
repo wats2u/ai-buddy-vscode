@@ -49,9 +49,9 @@ export class PowerShellClient {
     }
 
     public async executeJsonCommand(psScript: string): Promise<any> {
-        // Wrap command to ensure JSON output
-        // -Compress to keep it smaller, -Depth to ensure objects exist
-        const command = `${psScript} | ConvertTo-Json -Depth 5 -Compress`;
+        // Wrap command in a script block & { ... } to ensure output is captured and piped correctly
+        // even if the script ends with a statement terminator or newline.
+        const command = `& { ${psScript} } | ConvertTo-Json -Depth 5 -Compress`;
         return this.executeCommand(command);
     }
 }
