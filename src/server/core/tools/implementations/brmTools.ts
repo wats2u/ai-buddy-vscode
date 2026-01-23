@@ -33,13 +33,64 @@ export class GetBrmDeviceTool implements ITool {
     }
 
     private formatDevice(d: any): string {
-        return `Device: ${d.name}
-Model: ${d.model} (${d.manufacturer})
-Serial: ${d.serialNumber}
-OS: ${d.osName} ${d.osVersion}
-User: ${d.personName || 'Unassigned'}
-Location: ${d.buildingName} ${d.roomName || ''}
-Status: ${d.statusDisplay || d.active ? 'Active' : 'Inactive'}`;
+        const parts = [];
+        parts.push(`Device Information:`);
+        parts.push(`==================`);
+        if (d.name) parts.push(`Name: ${d.name}`);
+        if (d.serialNumber) parts.push(`Serial Number: ${d.serialNumber}`);
+        if (d.model) parts.push(`Model: ${d.model}`);
+        if (d.manufacturer) parts.push(`Manufacturer: ${d.manufacturer}`);
+        if (d.deviceTypeName) parts.push(`Device Type: ${d.deviceTypeName}`);
+        if (d.category) parts.push(`Category: ${d.category}`);
+
+        parts.push(``);
+        parts.push(`Hardware Specifications:`);
+        parts.push(`----------------------`);
+        if (d.cpuName) parts.push(`Processor: ${d.cpuName}`);
+        if (d.cpuSpeed) parts.push(`CPU Speed: ${d.cpuSpeed} MHz`);
+        if (d.installedRam) {
+            const ramGB = (d.installedRam / (1024 * 1024 * 1024)).toFixed(2);
+            parts.push(`Memory: ${ramGB} GB`);
+        }
+        if (d.biosVersion) parts.push(`BIOS Version: ${d.biosVersion}`);
+        if (d.osName) parts.push(`Operating System: ${d.osName}`);
+        if (d.osVersion) parts.push(`OS Version: ${d.osVersion}`);
+
+        if (d.personName) {
+            parts.push(``);
+            parts.push(`User Assignment:`);
+            parts.push(`---------------`);
+            parts.push(`Assigned To: ${d.personName}`);
+            if (d.accountName) parts.push(`Account: ${d.accountName}`);
+        }
+
+        parts.push(``);
+        parts.push(`Location Information:`);
+        parts.push(`--------------------`);
+        if (d.branchName) parts.push(`Branch: ${d.branchName}`);
+        if (d.siteName) parts.push(`Site: ${d.siteName}`);
+        if (d.buildingName) parts.push(`Building: ${d.buildingName}`);
+        if (d.floorName) parts.push(`Floor: ${d.floorName}`);
+        if (d.officeName) parts.push(`Office: ${d.officeName}`);
+
+        if (d.domain) {
+            parts.push(``);
+            parts.push(`Network Information:`);
+            parts.push(`-------------------`);
+            parts.push(`Domain: ${d.domain}`);
+            if (d.lastLogonUser) parts.push(`Last Logon User: ${d.lastLogonUser}`);
+            if (d.lastHeartbeat) parts.push(`Last Heartbeat: ${d.lastHeartbeat}`);
+        }
+
+        parts.push(``);
+        parts.push(`Status Information:`);
+        parts.push(`------------------`);
+        if (d.active !== undefined) parts.push(`Active: ${d.active}`);
+        if (d.isConnected !== undefined) parts.push(`Connected: ${d.isConnected}`);
+        if (d.statusDisplay) parts.push(`Status: ${d.statusDisplay}`);
+        if (d.purchaseDate) parts.push(`Purchase Date: ${d.purchaseDate}`);
+
+        return parts.join('\n');
     }
 }
 
@@ -68,7 +119,12 @@ export class SearchBrmDevicesTool implements ITool {
             let output = `Found ${result.totalResults || result.totalCount || devices.length} devices (showing top ${devices.length}):\n\n`;
 
             devices.forEach((d: any) => {
-                output += `- ${d.name} (${d.model}): Assigned to ${d.personName || 'None'}\n`;
+                let info = `- ${d.name}`;
+                if (d.model) info += ` (${d.model})`;
+                if (d.personName) info += `: Assigned to ${d.personName}`;
+                if (d.branchName) info += ` @ ${d.branchName}`;
+                if (d.statusDisplay) info += ` [${d.statusDisplay}]`;
+                output += info + '\n';
             });
 
             return output;
@@ -94,11 +150,36 @@ export class GetBrmUserTool implements ITool {
     async execute(args: any): Promise<string> {
         try {
             const user = await this.client.getUserAccount(args.username);
+
             if (!user) return `User '${args.username}' not found in BRM.`;
 
-            return `User: ${user.displayName} (${user.accountName})
-Email: ${user.email}
-Dept: ${user.department}`;
+            const parts = [];
+            parts.push(`User Account Information:`);
+            parts.push(`=======================`);
+            if (user.accountName) parts.push(`Account Name: ${user.accountName}`);
+            if (user.domain) parts.push(`Domain: ${user.domain}`);
+            if (user.displayName) parts.push(`Display Name: ${user.displayName}`);
+            if (user.email) parts.push(`Email: ${user.email}`);
+            if (user.personId) parts.push(`Person ID: ${user.personId}`);
+
+            if (user.department || user.title || user.office) {
+                parts.push(``);
+                parts.push(`Organizational Information:`);
+                parts.push(`--------------------------`);
+                if (user.department) parts.push(`Department: ${user.department}`);
+                if (user.title) parts.push(`Title: ${user.title}`);
+                if (user.office) parts.push(`Office: ${user.office}`);
+            }
+
+            if (user.enabled !== undefined || user.lastLogon) {
+                parts.push(``);
+                parts.push(`Account Status:`);
+                parts.push(`----------------`);
+                if (user.enabled !== undefined) parts.push(`Enabled: ${user.enabled}`);
+                if (user.lastLogon) parts.push(`Last Logon: ${user.lastLogon}`);
+            }
+
+            return parts.join('\n');
         } catch (err: any) {
             return `Error querying BRM User: ${err.message}`;
         }

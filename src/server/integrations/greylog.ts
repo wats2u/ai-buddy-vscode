@@ -14,12 +14,20 @@ export class GreylogClient {
         this.baseUrl = url.replace(/\/$/, '');
     }
 
-    public async search(query: string, days: number = 3): Promise<any[]> {
+    public async search(filters: { eventId?: string, returnCode?: string, host?: string, message?: string } = {}, days: number = 3): Promise<any[]> {
         const script = `
             [System.Net.ServicePointManager]::ServerCertificateValidationCallback = {$true};
             $baseUrl = "${this.baseUrl}";
             $days = ${days};
-            $query = "${query}";
+            
+            # Build Query
+            $queryParts = @()
+            ${filters.eventId ? `$queryParts += "@eventid=${filters.eventId}"` : ''}
+            ${filters.returnCode ? `$queryParts += "@returncode=${filters.returnCode}"` : ''}
+            ${filters.host ? `$queryParts += "@host=${filters.host}"` : ''}
+            ${filters.message ? `$queryParts += "@message=${filters.message}"` : ''}
+            
+            $query = if ($queryParts.Count -gt 0) { $queryParts -join " " } else { "*" }
 
             # Calculate dates
             $endDate = Get-Date;
@@ -31,8 +39,7 @@ export class GreylogClient {
             try {
                 Invoke-WebRequest -Uri "$baseUrl/search/" -SessionVariable "sess" -UseDefaultCredentials | Out-Null;
             } catch {
-                # Ignore initial 401/403 if it happens but session is established, or just continue
-                # In PS, 401 might throw. We can try enabling it.
+                # Ignore initial 401/403
             }
 
             # 2. Visit Search Page

@@ -18,23 +18,16 @@ export class SearchLogsTool implements ITool {
     constructor(private client: GreylogClient) { }
 
     async execute(args: any): Promise<string> {
-        // Construct query string for the client
-        // The client expects a raw query string like "@eventid=... @host=..."
-
-        let queryParts = [];
-        if (args.eventId) queryParts.push(`@eventid=${args.eventId}`);
-        if (args.returnCode) queryParts.push(`@returncode=${args.returnCode}`);
-        if (args.host) queryParts.push(`@host=${args.host}`);
-        if (args.message) queryParts.push(`@message=${args.message}`);
-
-        if (queryParts.length === 0) {
-            return "Error: At least one filter (eventId, returnCode, host, message) must be provided.";
-        }
-
-        const queryString = queryParts.join(' ');
-
         try {
-            const results = await this.client.search(queryString, args.days || 3);
+            const filters = {
+                eventId: args.eventId,
+                returnCode: args.returnCode,
+                host: args.host,
+                message: args.message
+            };
+
+            const results = await this.client.search(filters, args.days || 3);
+
             if (results.length === 0) return "No logs found matching criteria.";
 
             // Format results

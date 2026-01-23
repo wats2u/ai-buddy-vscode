@@ -6,7 +6,9 @@ export class PowerShellClient {
     public async executeCommand(command: string): Promise<any> {
         return new Promise((resolve, reject) => {
             // Encode command to Base64 to avoid escaping hell
-            const encodedCommand = Buffer.from(command, 'utf16le').toString('base64');
+            // Prepend $ProgressPreference = 'SilentlyContinue' to suppress CLIXML noise in stderr
+            const fullCommand = `$ProgressPreference = 'SilentlyContinue'; ${command}`;
+            const encodedCommand = Buffer.from(fullCommand, 'utf16le').toString('base64');
             const psProcess = spawn('powershell.exe', [
                 '-NoProfile',
                 '-NonInteractive',
