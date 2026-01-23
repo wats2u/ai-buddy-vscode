@@ -16,6 +16,7 @@ export class GreylogClient {
 
     public async search(filters: { eventId?: string, returnCode?: string, host?: string, message?: string } = {}, days: number = 3): Promise<any[]> {
         const script = `
+            [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12;
             [System.Net.ServicePointManager]::ServerCertificateValidationCallback = {$true};
             $baseUrl = "${this.baseUrl}";
             $days = ${days};

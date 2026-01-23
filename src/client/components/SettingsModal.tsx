@@ -59,16 +59,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
     const [adUrl, setAdUrl] = useState('');
     const [adBaseDn, setAdBaseDn] = useState('');
-    const [adUsername, setAdUsername] = useState('');
-    const [adPassword, setAdPassword] = useState('');
+    // Credentials removed for passthrough auth
 
     const [greylogUrl, setGreylogUrl] = useState('');
-    const [greylogUsername, setGreylogUsername] = useState('');
-    const [greylogPassword, setGreylogPassword] = useState('');
+    // Credentials removed for passthrough auth
 
     const [brmUrl, setBrmUrl] = useState('');
-    const [brmUsername, setBrmUsername] = useState('');
-    const [brmPassword, setBrmPassword] = useState('');
+    // Credentials removed for passthrough auth
 
     // Customization
     const [systemPrompt, setSystemPrompt] = useState('');
@@ -91,16 +88,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             setAdUrl(currentConfig.adUrl || '');
             setAdBaseDn(currentConfig.adBaseDn || '');
-            setAdUsername(currentConfig.adUsername || '');
-            setAdPassword(currentConfig.adPassword || '');
 
             setGreylogUrl(currentConfig.greylogUrl || '');
-            setGreylogUsername(currentConfig.greylogUsername || '');
-            setGreylogPassword(currentConfig.greylogPassword || '');
 
             setBrmUrl(currentConfig.brmUrl || '');
-            setBrmUsername(currentConfig.brmUsername || '');
-            setBrmPassword(currentConfig.brmPassword || '');
 
             setSystemPrompt(currentConfig.systemPrompt || '');
             setDisabledTools(currentConfig.disabledTools || []);
@@ -113,9 +104,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         onSave({
             url, apiKey, model, embeddingModel,
             redmineUrl, redmineApiKey, redmineUsername, redmineProject,
-            adUrl, adBaseDn, adUsername, adPassword,
-            greylogUrl, greylogUsername, greylogPassword,
-            brmUrl, brmUsername, brmPassword,
+            adUrl, adBaseDn,
+            greylogUrl,
+            brmUrl,
             systemPrompt, disabledTools
         });
         onClose();
@@ -247,15 +238,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                     <input type="text" value={adBaseDn} onChange={(e) => setAdBaseDn(e.target.value)} />
                                 </div>
                             </div>
-                            <div className="form-row">
-                                <div className="form-group">
-                                    <label>Bind User</label>
-                                    <input type="text" value={adUsername} onChange={(e) => setAdUsername(e.target.value)} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Password</label>
-                                    <input type="password" value={adPassword} onChange={(e) => setAdPassword(e.target.value)} />
-                                </div>
+                            <div className="form-info" style={{ fontSize: '0.8rem', color: '#888', marginBottom: '10px' }}>
+                                Authentication is handled via system credentials (Passthrough/SSO).
                             </div>
                             {renderToolToggles('ad')}
 
@@ -265,15 +249,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 <label>URL</label>
                                 <input type="text" value={greylogUrl} onChange={(e) => setGreylogUrl(e.target.value)} />
                             </div>
-                            <div className="form-row">
-                                <div className="form-group">
-                                    <label>Username (Optional)</label>
-                                    <input type="text" value={greylogUsername} onChange={(e) => setGreylogUsername(e.target.value)} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Password (Optional)</label>
-                                    <input type="password" value={greylogPassword} onChange={(e) => setGreylogPassword(e.target.value)} />
-                                </div>
+                            <div className="form-info" style={{ fontSize: '0.8rem', color: '#888', marginBottom: '10px' }}>
+                                Authentication is handled via system credentials (Passthrough/SSO).
                             </div>
                             {renderToolToggles('greylog')}
 
@@ -283,15 +260,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 <label>URL</label>
                                 <input type="text" value={brmUrl} onChange={(e) => setBrmUrl(e.target.value)} />
                             </div>
-                            <div className="form-row">
-                                <div className="form-group">
-                                    <label>Username (Optional)</label>
-                                    <input type="text" value={brmUsername} onChange={(e) => setBrmUsername(e.target.value)} />
-                                </div>
-                                <div className="form-group">
-                                    <label>Password (Optional)</label>
-                                    <input type="password" value={brmPassword} onChange={(e) => setBrmPassword(e.target.value)} />
-                                </div>
+                            <div className="form-info" style={{ fontSize: '0.8rem', color: '#888', marginBottom: '10px' }}>
+                                Authentication is handled via system credentials (Passthrough/SSO).
                             </div>
                             {renderToolToggles('brm')}
                         </>

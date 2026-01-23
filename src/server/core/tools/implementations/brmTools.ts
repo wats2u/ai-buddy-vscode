@@ -174,7 +174,7 @@ export class GetBrmUserTool implements ITool {
             if (user.enabled !== undefined || user.lastLogon) {
                 parts.push(``);
                 parts.push(`Account Status:`);
-                parts.push(`----------------`);
+                parts.push(`--------------`);
                 if (user.enabled !== undefined) parts.push(`Enabled: ${user.enabled}`);
                 if (user.lastLogon) parts.push(`Last Logon: ${user.lastLogon}`);
             }
