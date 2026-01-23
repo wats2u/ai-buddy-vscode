@@ -120,7 +120,7 @@ export class GetAdComputerTool implements ITool {
 
 export class SearchAdTool implements ITool {
     name = 'search_ad';
-    description = 'Search Active Directory using an LDAP filter (debug mode: returns raw output).';
+    description = 'Search Active Directory using an LDAP filter.';
     parameters = {
         type: 'object',
         properties: {
