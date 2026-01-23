@@ -13,46 +13,55 @@ export class AdClient {
         this.baseDn = baseDn;
     }
 
-    private getAdObject(filter: string): Promise<any> {
-        // [adsisearcher] automatically uses current user token (Passthrough)
-        const script = `
-            $searcher = [adsisearcher]"${filter}";
-            ${this.baseDn ? `$searcher.SearchRoot = [adsi]"LDAP://${this.baseDn}";` : ''}
-            $res = $searcher.FindOne();
-            
-            if (-not $res) {
-                 Write-Error "AD Search returned no results. Filter: '${filter}' BaseDN: '${this.baseDn}'"
-                 return $null
-            }
-            
-            if ($res) {
-                $props = @{};
-                $res.Properties.PropertyNames | ForEach-Object {
-                    # Convert to string or array depending on count
-                    $val = $res.Properties[$_];
-                    if ($val.Count -eq 1) {
-                        $props[$_] = $val[0];
-                    } else {
-                        $props[$_] = $val;
-                    }
+    private getCommonScript(): string {
+        return `
+            if (-not (Get-Module -Name ActiveDirectory)) {
+                try {
+                    Import-Module ActiveDirectory -ErrorAction Stop
+                } catch {
+                    Write-Error "Failed to import ActiveDirectory module. Ensure RSAT-AD-PowerShell is installed."
+                    return $null
                 }
-                return $props;
             }
-            return $null;
+        `;
+    }
+
+    public async getUser(username: string): Promise<any> {
+        const script = `
+            ${this.getCommonScript()}
+            try {
+                Get-ADUser -Identity "${username}" -Properties * -Server "${this.baseDn || '$env:USERDNSDOMAIN'}" -ErrorAction Stop
+            } catch {
+                Write-Error "Failed to get user '${username}': $_"
+                return $null
+            }
         `;
         return this.ps.executeJsonCommand(script);
     }
 
-    public async getUser(username: string): Promise<any> {
-        // sAMAccountName is standard for searching users in AD
-        return this.getAdObject(`(&(objectClass=user)(sAMAccountName=${username}))`);
-    }
-
     public async getGroup(groupName: string): Promise<any> {
-        return this.getAdObject(`(&(objectClass=group)(cn=${groupName}))`);
+        const script = `
+            ${this.getCommonScript()}
+            try {
+                Get-ADGroup -Identity "${groupName}" -Properties * -Server "${this.baseDn || '$env:USERDNSDOMAIN'}" -ErrorAction Stop
+            } catch {
+                Write-Error "Failed to get group '${groupName}': $_"
+                return $null
+            }
+        `;
+        return this.ps.executeJsonCommand(script);
     }
 
     public async getComputer(computerName: string): Promise<any> {
-        return this.getAdObject(`(&(objectClass=computer)(cn=${computerName}))`);
+        const script = `
+            ${this.getCommonScript()}
+            try {
+                Get-ADComputer -Identity "${computerName}" -Properties * -Server "${this.baseDn || '$env:USERDNSDOMAIN'}" -ErrorAction Stop
+            } catch {
+                Write-Error "Failed to get computer '${computerName}': $_"
+                return $null
+            }
+        `;
+        return this.ps.executeJsonCommand(script);
     }
 }

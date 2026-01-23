@@ -75,27 +75,50 @@ export class GreylogClient {
         const $ = cheerio.load(html);
         const results: any[] = [];
 
-        const table = $('table.tbl');
+        // Try to find the results table. 
+        // 1. Look for .tbl (legacy)
+        // 2. Look for any table with rows
+        let table = $('table.tbl');
+        if (table.length === 0) {
+            table = $('table');
+        }
+
+        if (table.length === 0) return [];
 
         // Headers
         const headers: string[] = [];
-        const ths = $('th');
+        let ths = table.find('th');
+
+        // If no THs, try first TR
+        if (ths.length === 0) {
+            const firstRow = table.find('tr').first();
+            ths = firstRow.find('td');
+        }
+
         ths.each((i, el) => {
             let text = $(el).text().trim();
-            text = text.replace(/[^a-zA-Z0-9]/g, '');
+            // Clean up text
+            text = text.replace(/[^a-zA-Z0-9_]/g, '');
             if (!text) text = `Column${i + 1}`;
             headers.push(text);
         });
 
-        // Rows
-        const rows = $('tr').not(':has(th)');
+        // Rows - start after header row if we used first row as header
+        let rows = table.find('tr');
+        if (table.find('th').length === 0) {
+            rows = rows.slice(1);
+        } else {
+            rows = rows.not(':has(th)');
+        }
+
         rows.each((i, el) => {
             const tds = $(el).find('td');
             if (tds.length > 0) {
                 const rowObj: any = {};
                 tds.each((j, td) => {
                     const header = headers[j] || `Column${j + 1}`;
-                    rowObj[header] = $(td).text().trim();
+                    const val = $(td).text().trim();
+                    rowObj[header] = val;
                 });
                 results.push(rowObj);
             }
