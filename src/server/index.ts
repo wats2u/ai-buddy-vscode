@@ -40,10 +40,7 @@ const redmineClient = new RedmineClient(
 );
 
 const adClient = new AdClient(
-    process.env.AD_URL || '',
-    process.env.AD_BASE_DN || '',
-    process.env.AD_USER || '',
-    process.env.AD_PASS || ''
+    process.env.AD_BASE_DN || ''
 );
 
 // Initialize Vector Store
@@ -116,9 +113,7 @@ io.on('connection', (socket) => {
         if (config.adUrl || config.adBaseDn) {
             adClient.updateConfig(
                 config.adUrl || '',
-                config.adBaseDn || '',
-                config.adUsername || '',
-                config.adPassword || ''
+                config.adBaseDn || ''
             );
             console.log('AD configuration updated.');
         }
@@ -126,9 +121,7 @@ io.on('connection', (socket) => {
         // Update Greylog Config
         if (config.greylogUrl) {
             greylogClient.updateConfig(
-                config.greylogUrl,
-                config.greylogUsername || undefined,
-                config.greylogPassword || undefined
+                config.greylogUrl
             );
             console.log('Greylog configuration updated.');
         }
@@ -136,9 +129,7 @@ io.on('connection', (socket) => {
         // Update BRM Config
         if (config.brmUrl) {
             brmClient.updateConfig(
-                config.brmUrl,
-                config.brmUsername || undefined,
-                config.brmPassword || undefined
+                config.brmUrl
             );
             console.log('BRM configuration updated.');
         }
