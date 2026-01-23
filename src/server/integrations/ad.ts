@@ -30,7 +30,7 @@ export class AdClient {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADUser -Identity "${username}" -Properties * -Server "${this.baseDn || '$env:USERDNSDOMAIN'}" -ErrorAction Stop
+                Get-ADUser -Identity "${username}" -Properties * -ErrorAction Stop
             } catch {
                 Write-Error "Failed to get user '${username}': $_"
                 return $null
@@ -43,7 +43,7 @@ export class AdClient {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADGroup -Identity "${groupName}" -Properties * -Server "${this.baseDn || '$env:USERDNSDOMAIN'}" -ErrorAction Stop
+                Get-ADGroup -Identity "${groupName}" -Properties * -ErrorAction Stop
             } catch {
                 Write-Error "Failed to get group '${groupName}': $_"
                 return $null
@@ -56,7 +56,7 @@ export class AdClient {
         const script = `
             ${this.getCommonScript()}
             try {
-                Get-ADComputer -Identity "${computerName}" -Properties * -Server "${this.baseDn || '$env:USERDNSDOMAIN'}" -ErrorAction Stop
+                Get-ADComputer -Identity "${computerName}" -Properties * -ErrorAction Stop
             } catch {
                 Write-Error "Failed to get computer '${computerName}': $_"
                 return $null
