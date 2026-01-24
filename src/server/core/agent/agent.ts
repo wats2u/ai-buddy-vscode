@@ -1,26 +1,17 @@
 import { LiteLMClient } from '../llm/liteLmClient';
-import { IMessage, AgentMode } from '../types';
+import { IMessage } from '../types';
 import { ToolRegistry } from '../tools/registry';
 
 export class Agent {
     private llmClient: LiteLMClient;
     private registry: ToolRegistry;
     private history: IMessage[] = [];
-    private currentMode: AgentMode = 'action'; // Default mode
-
-    private modeConfig: { [key in AgentMode]: { systemPrompt: string; tools: string[] } } = {
-        'research': {
-            systemPrompt: "You are a research assistant. Use the web search tool to find information.",
-            tools: ['web_search']
-        },
-        'action': {
-            systemPrompt: "You are an IT troubleshooting assistant. You can execute tools to fix issues.",
-            tools: ['web_search', 'read_url', 'ingest_url', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_ad', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user']
-        }
-    };
 
     private overriddenSystemPrompt: string | null = null;
     private disabledTools: string[] = [];
+
+    private readonly SYSTEM_PROMPT = "You are an IT troubleshooting assistant. You can execute tools to fix issues.";
+    private readonly ENABLED_TOOLS = ['web_search', 'read_url', 'ingest_url', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_ad', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user'];
 
     constructor(llmClient: LiteLMClient) {
         this.llmClient = llmClient;
@@ -35,15 +26,6 @@ export class Agent {
 
     public getRegistry(): ToolRegistry {
         return this.registry;
-    }
-
-    public switchMode(mode: AgentMode) {
-        this.currentMode = mode;
-        console.log(`Switched to mode: ${mode}`);
-    }
-
-    public getMode(): AgentMode {
-        return this.currentMode;
     }
 
     public async processMessage(userContent: string, onChunk?: (token: string) => void): Promise<string> {
@@ -61,11 +43,8 @@ export class Agent {
         while (turn < MAX_TURNS) {
             turn++;
 
-            // Get Config for current mode
-            const config = this.modeConfig[this.currentMode];
-
-            // Filter tools enabled for this mode AND not disabled by user
-            const allowedTools = config.tools.filter(t => !this.disabledTools.includes(t));
+            // Filter tools not disabled by user
+            const allowedTools = this.ENABLED_TOOLS.filter(t => !this.disabledTools.includes(t));
             const enabledTools = this.registry.getTools(allowedTools);
 
             const toolDefinitions = enabledTools.map(t => ({
@@ -77,9 +56,8 @@ export class Agent {
                 }
             }));
 
-            // Prepare Messages
             // Use overridden system prompt if available, otherwise default
-            const systemPrompt = this.overriddenSystemPrompt || config.systemPrompt;
+            const systemPrompt = this.overriddenSystemPrompt || this.SYSTEM_PROMPT;
 
             const messages: IMessage[] = [
                 { role: 'system', content: systemPrompt },
@@ -111,6 +89,16 @@ export class Agent {
 
                 const tool = this.registry.getTool(fnName);
                 if (tool) {
+                    // Security Check: Ensure tool is not disabled
+                    if (this.disabledTools.includes(fnName)) {
+                        this.history.push({
+                            role: 'tool',
+                            content: `Error: Tool ${fnName} is currently disabled by configuration.`,
+                            tool_call_id: toolCall.id
+                        } as any);
+                        continue;
+                    }
+
                     try {
                         console.log(`Executing tool: ${fnName}`);
                         const result = await tool.execute(fnArgs);

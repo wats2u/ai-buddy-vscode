@@ -11,10 +11,12 @@ AI Buddy is a local-first, modular AI assistant designed to help IT professional
   - Persistent JSON-based vector store (`src/data`).
   - Manual controls to Reset/Wipe knowledge base.
 - **Web Search**: Built-in privacy-focused web search and URL scraper.
-- **Redmine Integration**: 
-  - Search tickets, View details, and List assigned issues.
-  - Configurable Endpoint/Auth.
-- **Configuration**: Runtime UI for LLM (LiteLM/Ollama), Embeddings, and Integrations.
+- **Integrations**: 
+  - **Redmine**: Search tickets, View details, and List assigned issues.
+  - **Active Directory**: Search users, groups, computers.
+  - **Greylog**: Search logs.
+  - **BRM**: Manage devices and users.
+- **Configuration**: Runtime UI for LLM (LiteLM/Ollama), Embeddings, and Integrations. Custom system prompts and tool toggles.
 
 ## Architecture
 
@@ -50,16 +52,25 @@ The project is built as an **Electron** desktop application, but developed as a 
 4.  **Configuration**
     - Click the **Gear Icon** in the top header.
     - **LLM**: Set LiteLM URL (default: `http://localhost:4000`), API Key, Chat Model, and **Embedding Model** (e.g., `text-embedding-ada-002` or local equivalent).
-    - **Redmine**: Enter Base URL, API Key, Username, and Default Project ID.
+    - **Integrations**: Configure Redmine, AD, Greylog, BRM URLs.
     - Click "Save & Restart".
 
-## Key Commands
+## Build Process
 
-- `npm run dev`: Start local dev server (Client + Server + Watchers).
-- `npm run build`: Build both client and server for production.
-- `npm run start:server`: Run only the backend.
-- `npm run start:client`: Run only the frontend.
-- `npm run electron:start`: Launch the Electron wrapper (requires built assets).
+To create a production build (Electron executable):
+
+```bash
+npm run dist
+```
+
+This command will:
+1. Build the React Client (`vite build`).
+2. Build the Server (`tsc`).
+3. Build the Electron Main process.
+4. Package the application using `electron-builder`.
+
+> [!NOTE]
+> **Signing Certificate**: The `package.json` contains a reference to `cscKeyPassword: "password"`. This is required for the code signing certificate used during the build process. Do not remove this unless you are changing the signing strategy.
 
 ## Project Structure
 
@@ -70,20 +81,13 @@ src/
 │   └── App.tsx       # Main Entry & Socket Logic
 ├── server/           # Node.js Backend
 │   ├── core/         # Agent Engine, Tool Registry, LLM Client
-│   ├── integrations/ # API Clients (Redmine, etc.)
+│   ├── integrations/ # API Clients (Redmine, AD, Greylog, BRM)
 │   ├── rag/          # Vector Store & Embeddings Logic
 │   ├── tools/        # Tool Implementations
 │   └── index.ts      # Server Entry Point
 ├── electron/         # Electron Main Process
 └── data/             # Local Data Storage (GitIgnored)
 ```
-
-## Tools Available to Agent
-
-1.  **Web**: `web_search`, `read_url`
-2.  **RAG**: `ingest_url`, `query_knowledge`, `reset_knowledge`
-3.  **Redmine**: `search_redmine_issues`, `get_redmine_issue`, `get_my_issues`
-4.  **System**: `mock_tool` (Testing)
 
 ## License
 MIT

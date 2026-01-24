@@ -61,13 +61,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
     const [adUrl, setAdUrl] = useState('');
     const [adBaseDn, setAdBaseDn] = useState('');
-    // Credentials removed for passthrough auth
 
     const [greylogUrl, setGreylogUrl] = useState('');
-    // Credentials removed for passthrough auth
 
     const [brmUrl, setBrmUrl] = useState('');
-    // Credentials removed for passthrough auth
 
     // Customization
     const [systemPrompt, setSystemPrompt] = useState('');
