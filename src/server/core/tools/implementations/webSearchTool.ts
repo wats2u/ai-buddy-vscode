@@ -37,7 +37,7 @@ export class WebSearchTool implements ITool {
 
             // DuckDuckGo HTML structure usually has results in .result
             $('.result').each((i, element) => {
-                if (i >= 3) return false; // Limit to 3
+                if (i >= 5) return false; // Limit to 5
 
                 const titleElement = $(element).find('.result__a');
                 const title = titleElement.text().trim();
