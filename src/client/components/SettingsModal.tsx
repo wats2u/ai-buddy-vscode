@@ -7,7 +7,7 @@ interface SettingsModalProps {
     onSave: (config: any) => void;
     currentConfig: any;
     onResetKnowledge: () => void;
-    onIngestUrl: (url: string) => void;
+    onIngestUrl: (data: { urls: string[], useAuthenticatedFetch: boolean }) => void;
 }
 
 const AVAILABLE_TOOLS = {
@@ -74,6 +74,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
     // Data
     const [manualIngestUrl, setManualIngestUrl] = useState('');
+    const [useAuthenticatedFetch, setUseAuthenticatedFetch] = useState(false);
 
     useEffect(() => {
         if (isOpen) {
@@ -114,8 +115,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     };
 
     const handleIngestClick = () => {
-        if (manualIngestUrl) {
-            onIngestUrl(manualIngestUrl);
+        if (manualIngestUrl.trim()) {
+            const urls = manualIngestUrl.split('\n').map(u => u.trim()).filter(u => u);
+            onIngestUrl({ urls, useAuthenticatedFetch });
             setManualIngestUrl('');
         }
     };
@@ -290,16 +292,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <>
                             <div className="section-header">Knowledge Base</div>
                             <div className="form-group">
-                                <label>Manual Ingest URL</label>
-                                <div style={{ display: 'flex', gap: '8px' }}>
-                                    <input
-                                        type="text"
-                                        value={manualIngestUrl}
-                                        onChange={(e) => setManualIngestUrl(e.target.value)}
-                                        placeholder="https://example.com"
-                                        style={{ flex: 1 }}
-                                    />
-                                    <button onClick={handleIngestClick} className="secondary-button" disabled={!manualIngestUrl}>
+                                <label>Manual Ingest URL (One per line)</label>
+                                <textarea
+                                    className="code-editor"
+                                    value={manualIngestUrl}
+                                    onChange={(e) => setManualIngestUrl(e.target.value)}
+                                    placeholder="https://example.com&#10;https://internal.site/doc"
+                                    style={{ minHeight: '80px', marginBottom: '8px', fontFamily: 'monospace' }}
+                                />
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <input
+                                            type="checkbox"
+                                            id="chk-auth-ingest"
+                                            checked={useAuthenticatedFetch}
+                                            onChange={(e) => setUseAuthenticatedFetch(e.target.checked)}
+                                        />
+                                        <label htmlFor="chk-auth-ingest" style={{ marginBottom: 0, cursor: 'pointer' }}>Use Authenticated Fetch</label>
+                                    </div>
+                                    <button onClick={handleIngestClick} className="secondary-button" disabled={!manualIngestUrl.trim()}>
                                         <Database size={14} style={{ marginRight: '4px' }} /> Ingest
                                     </button>
                                 </div>

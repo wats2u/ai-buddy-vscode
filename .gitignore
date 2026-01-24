@@ -10,3 +10,4 @@ coverage/
 src/data/
 release/
 *.log
+data/
