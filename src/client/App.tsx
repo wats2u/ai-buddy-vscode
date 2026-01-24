@@ -53,6 +53,21 @@ const App: React.FC = () => {
     };
 
     useEffect(() => {
+        const handleFileIngestRequest = (e: Event) => {
+            const detail = (e as CustomEvent).detail;
+            if (socket.connected) {
+                socket.emit('ingest-file', detail);
+                showToast(`Uploading ${detail.name}...`, 'info');
+            } else {
+                showToast("Cannot ingest file: Not connected to server.", 'error');
+            }
+        };
+
+        window.addEventListener('ingest-file-request', handleFileIngestRequest);
+        return () => window.removeEventListener('ingest-file-request', handleFileIngestRequest);
+    }, [isConnected]); // Re-bind if connection status matters, though socket instance is constant.
+
+    useEffect(() => {
         function onConnect() {
             setIsConnected(true);
             // Send config on connect

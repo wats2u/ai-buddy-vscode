@@ -213,3 +213,49 @@ export class QueryKnowledgeTool implements ITool {
         }
     }
 }
+
+export class IngestTextTool implements ITool {
+    name = 'ingest_text';
+    description = 'Saves raw text to the local knowledge base.';
+    parameters = {
+        type: 'object',
+        properties: {
+            text: { type: 'string', description: 'The text content to save.' },
+            title: { type: 'string', description: 'An optional title or source identifier for this text.' }
+        },
+        required: ['text']
+    };
+
+    constructor(private llmClient: LiteLMClient, private store: VectorStore) { }
+
+    async execute(args: any): Promise<string> {
+        try {
+            const { text, title } = args;
+            if (!text || text.trim().length === 0) return "Error: Text content is empty.";
+
+            const source = title || 'manual_entry';
+
+            // Chunking
+            const chunkSize = 1000;
+            const chunks: string[] = [];
+            for (let i = 0; i < text.length; i += chunkSize) {
+                chunks.push(text.substring(i, i + chunkSize));
+            }
+
+            let addedCount = 0;
+            for (const chunk of chunks) {
+                try {
+                    const embedding = await this.llmClient.getEmbedding(chunk);
+                    await this.store.addDocument(chunk, { source }, embedding);
+                    addedCount++;
+                } catch (embError: any) {
+                    console.error(`Failed to embed text chunk: ${embError.message}`);
+                }
+            }
+
+            return `Successfully ingested ${addedCount} chunks as '${source}'.`;
+        } catch (error: any) {
+            return `Error ingesting text: ${error.message}`;
+        }
+    }
+}

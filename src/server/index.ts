@@ -45,7 +45,7 @@ const adClient = new AdClient(
 
 // Initialize Vector Store
 import { VectorStore } from './rag/store';
-import { IngestUrlTool, ResetKnowledgeTool, QueryKnowledgeTool } from './core/tools/implementations/ragTools';
+import { IngestUrlTool, ResetKnowledgeTool, QueryKnowledgeTool, IngestTextTool } from './core/tools/implementations/ragTools';
 import { SearchRedmineTool, GetRedmineIssueTool, GetMyRedmineIssuesTool } from './core/tools/implementations/redmineTools';
 import { GetAdUserTool, GetAdGroupTool, GetAdComputerTool, SearchAdTool } from './core/tools/implementations/adTools'; // AD Tools Import
 import { GreylogClient } from './integrations/greylog';
@@ -53,6 +53,9 @@ import { SearchLogsTool } from './core/tools/implementations/greylogTools';
 import { BrmClient } from './integrations/brm'; // BRM Import
 import { GetBrmDeviceTool, SearchBrmDevicesTool, GetBrmUserTool } from './core/tools/implementations/brmTools'; // BRM Tools Import
 import path from 'path';
+import { PDFParse } from 'pdf-parse';
+
+import mammoth from 'mammoth';
 
 const greylogClient = new GreylogClient(process.env.GREYLOG_URL || 'https://usmgmt117.bethel.jw.org');
 const brmClient = new BrmClient(process.env.BRM_URL || 'https://brm-qa.bethel.jw.org');
@@ -69,6 +72,7 @@ const vectorStore = new VectorStore(dataDir);
 agent.getRegistry().registerTool(new WebSearchTool());
 agent.getRegistry().registerTool(new UrlContentTool());
 agent.getRegistry().registerTool(new IngestUrlTool(llmClient, vectorStore));
+agent.getRegistry().registerTool(new IngestTextTool(llmClient, vectorStore));
 agent.getRegistry().registerTool(new ResetKnowledgeTool(vectorStore));
 agent.getRegistry().registerTool(new QueryKnowledgeTool(llmClient, vectorStore));
 agent.getRegistry().registerTool(new SearchRedmineTool(redmineClient));
@@ -154,6 +158,54 @@ io.on('connection', (socket) => {
         } catch (error: any) {
             console.error('Manual ingestion failed:', error);
             socket.emit('notification', { type: 'error', message: `Ingestion failed: ${error.message}` });
+        }
+    });
+
+    socket.on('ingest-file', async (data) => {
+        const { name, content, type } = data;
+        console.log(`File ingestion requested: ${name} (${type})`);
+
+        try {
+            let textToIngest = '';
+
+            // Handle different file types
+            if (type === 'application/pdf') {
+                try {
+                    const buffer = Buffer.from(content);
+                    console.log(`Parsing PDF buffer of size: ${buffer.length}.`);
+                    const parser = new PDFParse({ data: buffer });
+                    const pdfData = await parser.getText();
+                    if (!pdfData || !pdfData.text) {
+                        console.warn('PDF parsing returned empty data.');
+                    }
+                    textToIngest = pdfData.text || '';
+                } catch (pdfError: any) {
+                    console.error('PDF Parse Error:', pdfError);
+                    throw new Error(`Failed to parse PDF: ${pdfError.message}`);
+                }
+            } else if (type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+                const buffer = Buffer.from(content);
+                const result = await mammoth.extractRawText({ buffer });
+                textToIngest = result.value;
+            } else if (type.startsWith('text/')) {
+                // Determine encoding or assume UTF-8
+                textToIngest = Buffer.from(content).toString('utf-8');
+            } else {
+                throw new Error(`Unsupported file type: ${type}`);
+            }
+
+            if (!textToIngest || textToIngest.trim().length === 0) {
+                throw new Error("No text content could be extracted from the file.");
+            }
+
+            const ingestTool = new IngestTextTool(llmClient, vectorStore);
+            const result = await ingestTool.execute({ text: textToIngest, title: name });
+
+            socket.emit('notification', { type: 'success', message: `File '${name}' ingested: ${result}` });
+
+        } catch (error: any) {
+            console.error('File ingestion failed:', error);
+            socket.emit('notification', { type: 'error', message: `File ingestion failed: ${error.message}` });
         }
     });
 

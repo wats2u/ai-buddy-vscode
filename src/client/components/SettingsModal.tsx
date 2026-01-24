@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Settings, X, Save, Trash2, Database, Kanban, Key, Globe, Terminal, Cpu, Search, Server, Wrench } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Settings, X, Save, Trash2, Database, Kanban, Key, Globe, Terminal, Cpu, Search, Server, Wrench, Upload, FileText } from 'lucide-react';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -37,6 +37,7 @@ const AVAILABLE_TOOLS = {
     ],
     knowledge: [
         { id: 'ingest_url', name: 'Ingest URL' },
+        { id: 'ingest_text', name: 'Ingest Text' },
         { id: 'query_knowledge', name: 'Query Knowledge' },
         { id: 'reset_knowledge', name: 'Reset Knowledge' }
     ]
@@ -73,6 +74,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     // Data
     const [manualIngestUrl, setManualIngestUrl] = useState('');
     const [useAuthenticatedFetch, setUseAuthenticatedFetch] = useState(false);
+
+    const [manualText, setManualText] = useState('');
+    const [dragActive, setDragActive] = useState(false);
 
     useEffect(() => {
         if (isOpen) {
@@ -141,6 +145,71 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             setManualIngestUrl('');
         }
+    };
+
+
+
+    const handleTextIngest = () => {
+        if (!manualText.trim()) return;
+
+        // App.tsx sends 'ingest-url'. 
+    };
+
+    const handleFileDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setDragActive(false);
+
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            const file = e.dataTransfer.files[0];
+            const reader = new FileReader();
+
+            reader.onload = (event) => {
+                const content = event.target?.result; // ArrayBuffer
+                if (content) {
+                    // Emit ingest-file
+                    // onIngestFile(file.name, content, file.type);
+                    // Since I don't have the prop yet, I'll stub it.
+                    const event = new CustomEvent('ingest-file-request', {
+                        detail: { name: file.name, content, type: file.type }
+                    });
+                    window.dispatchEvent(event);
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+    };
+
+    const handleDrag = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.type === "dragenter" || e.type === "dragover") {
+            setDragActive(true);
+        } else if (e.type === "dragleave") {
+            setDragActive(false);
+        }
+    };
+
+    const handleManualTextIngest = () => {
+        if (!manualText.trim()) return;
+        const blob = new Blob([manualText], { type: 'text/plain' });
+        const file = new File([blob], "manual_paste.txt", { type: "text/plain" });
+
+        // Reuse file logic
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const content = event.target?.result;
+            if (content) {
+                const event = new CustomEvent('ingest-file-request', {
+                    detail: { name: "Manual Paste", content, type: 'text/plain' }
+                });
+                window.dispatchEvent(event);
+                setManualText('');
+                onShowToast("Text sent for ingestion", "info");
+            }
+        };
+        reader.readAsArrayBuffer(file);
     };
 
     const toggleTool = (toolId: string) => {
@@ -337,6 +406,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 </div>
                             </div>
                             {renderToolToggles('knowledge')}
+
+                            <hr className="divider" />
+                            <div className="section-header">Direct Ingestion</div>
+                            <div className="form-group">
+                                <label>Paste Text Content</label>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <textarea
+                                        className="code-editor"
+                                        value={manualText}
+                                        onChange={(e) => setManualText(e.target.value)}
+                                        placeholder="Paste text here to ingest directly..."
+                                        style={{ minHeight: '80px', flex: 1, fontFamily: 'monospace' }}
+                                    />
+                                    <button onClick={handleManualTextIngest} className="secondary-button" style={{ alignSelf: 'flex-start' }} disabled={!manualText.trim()}>
+                                        <Database size={14} style={{ marginRight: '4px' }} /> Ingest
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div
+                                className={`drop-zone ${dragActive ? 'active' : ''}`}
+                                onDragEnter={handleDrag}
+                                onDragLeave={handleDrag}
+                                onDragOver={handleDrag}
+                                onDrop={handleFileDrop}
+                                style={{
+                                    border: '2px dashed #ccc',
+                                    borderRadius: '8px',
+                                    padding: '20px',
+                                    textAlign: 'center',
+                                    color: '#666',
+                                    marginBottom: '16px',
+                                    backgroundColor: dragActive ? '#f0f9ff' : 'transparent',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                <Upload size={24} style={{ marginBottom: '8px', opacity: 0.5 }} />
+                                <div>Drag & Drop files here</div>
+                                <div style={{ fontSize: '0.75rem', color: '#999' }}>.txt, .pdf, .docx</div>
+                            </div>
 
                             <hr className="divider" />
                             <div className="form-group">
