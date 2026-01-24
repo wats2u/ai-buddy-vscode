@@ -53,6 +53,31 @@ export class IngestUrlTool implements ITool {
 
     async execute(args: any): Promise<string> {
         try {
+            // Direct Content Injection (Interactive Ingest)
+            if (args.content && args.source) {
+                console.log(`Ingesting pre-fetched content from: ${args.source}`);
+                const { content, source } = args;
+
+                // Chunking
+                const chunkSize = 1000;
+                const chunks: string[] = [];
+                for (let i = 0; i < content.length; i += chunkSize) {
+                    chunks.push(content.substring(i, i + chunkSize));
+                }
+
+                let addedCount = 0;
+                for (const chunk of chunks) {
+                    try {
+                        const embedding = await this.llmClient.getEmbedding(chunk);
+                        await this.store.addDocument(chunk, { source }, embedding);
+                        addedCount++;
+                    } catch (embError: any) {
+                        console.error(`Failed to embed chunk for ${source}: ${embError.message}`);
+                    }
+                }
+                return `Successfully ingested ${addedCount} chunks from ${source} (Interactive Mode).`;
+            }
+
             let urlsToProcess: string[] = [];
 
             // Handle 'urls' array

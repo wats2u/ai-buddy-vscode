@@ -7,6 +7,7 @@
     "vscode": "^1.80.0"
   },
   "scripts": {
+    "generate-cert": "powershell -ExecutionPolicy Bypass -File scripts/generate-cert.ps1",
     "dev": "concurrently \"npm run start:server\" \"npm run start:client\"",
     "start:server": "nodemon --watch src/server --exec ts-node src/server/index.ts",
     "start:client": "vite",
@@ -25,7 +26,9 @@
     "appId": "com.aibuddy.app",
     "productName": "AI Buddy",
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "cscLink": "certs/cert.pfx",
+      "cscKeyPassword": "password"
     },
     "files": [
       "dist/**/*",

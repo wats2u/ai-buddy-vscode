@@ -145,11 +145,11 @@ io.on('connection', (socket) => {
     });
 
     socket.on('ingest-url', async (data) => {
-        const { url, urls, useAuthenticatedFetch } = data;
-        console.log(`Manual ingestion requested. Auth: ${useAuthenticatedFetch}`);
+        const { url, urls, useAuthenticatedFetch, content, source } = data;
+        console.log(`Manual ingestion requested. Auth: ${useAuthenticatedFetch} Content Provided: ${!!content}`);
         try {
             const ingestTool = new IngestUrlTool(llmClient, vectorStore);
-            const result = await ingestTool.execute({ url, urls, useAuthenticatedFetch });
+            const result = await ingestTool.execute({ url, urls, useAuthenticatedFetch, content, source });
             socket.emit('notification', { type: 'success', message: result });
         } catch (error: any) {
             console.error('Manual ingestion failed:', error);

@@ -3,5 +3,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('electronAPI', {
-    // Add any IPC needed here
+    ingestAuth: (url: string) => ipcRenderer.invoke('ingest-auth', url)
 });

@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'path';
 import { fork } from 'child_process';
 
@@ -82,6 +82,85 @@ const startServer = () => {
 };
 
 app.on('ready', () => {
+    // IPC Handlers
+    ipcMain.handle('ingest-auth', async (event, url) => {
+        console.log(`[Main] Starting interactive ingest for: ${url}`);
+        return new Promise((resolve, reject) => {
+            const authWindow = new BrowserWindow({
+                width: 1000,
+                height: 800,
+                webPreferences: {
+                    nodeIntegration: false,
+                    contextIsolation: true
+                },
+                autoHideMenuBar: true
+            });
+
+            authWindow.loadURL(url);
+
+            // Inject a floating "Ingest Now" button
+            const injectionScript = `
+                const btn = document.createElement('button');
+                btn.innerText = 'Ingest This Page';
+                btn.style.position = 'fixed';
+                btn.style.bottom = '20px';
+                btn.style.right = '20px';
+                btn.style.zIndex = '999999';
+                btn.style.padding = '15px 30px';
+                btn.style.backgroundColor = '#28a745';
+                btn.style.color = 'white';
+                btn.style.border = 'none';
+                btn.style.borderRadius = '5px';
+                btn.style.fontSize = '18px';
+                btn.style.cursor = 'pointer';
+                btn.style.boxShadow = '0 4px 6px rgba(0,0,0,0.1)';
+                
+                btn.onclick = () => {
+                    btn.innerText = 'Ingesting...';
+                    btn.disabled = true;
+                    // Send content back to main process via title change hack or specialized IPC if preload existed
+                    // Ideally we use executeJavaScript from main, but we need a trigger.
+                    // Simple trigger: change title prefix
+                    document.title = '[INGEST_READY] ' + document.title;
+                };
+
+                document.body.appendChild(btn);
+            `;
+
+            authWindow.webContents.on('did-finish-load', () => {
+                authWindow.webContents.executeJavaScript(injectionScript).catch(() => { });
+            });
+
+            // Poll for title change as a simple IPC mechanism without full preload setup for the auth window
+            const pollInterval = setInterval(async () => {
+                if (authWindow.isDestroyed()) {
+                    clearInterval(pollInterval);
+                    reject(new Error('Window closed by user'));
+                    return;
+                }
+                const title = authWindow.getTitle();
+                if (title.startsWith('[INGEST_READY]')) {
+                    clearInterval(pollInterval);
+                    try {
+                        // Grab text content
+                        const content = await authWindow.webContents.executeJavaScript('document.body.innerText');
+                        authWindow.close();
+                        resolve(content);
+                    } catch (err) {
+                        reject(err);
+                    }
+                }
+            }, 500);
+
+            authWindow.on('closed', () => {
+                clearInterval(pollInterval);
+                // If resolved already, this is no-op
+                // If not, it means user closed without clicking
+                reject(new Error('Ingestion cancelled by user'));
+            });
+        });
+    });
+
     startServer();
     createWindow();
 });

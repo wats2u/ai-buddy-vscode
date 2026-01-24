@@ -11,3 +11,7 @@ src/data/
 release/
 *.log
 data/
+data/knowledge_base.json
+
+# Security
+certs/

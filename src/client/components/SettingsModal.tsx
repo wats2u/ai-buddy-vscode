@@ -7,7 +7,7 @@ interface SettingsModalProps {
     onSave: (config: any) => void;
     currentConfig: any;
     onResetKnowledge: () => void;
-    onIngestUrl: (data: { urls: string[], useAuthenticatedFetch: boolean }) => void;
+    onIngestUrl: (data: { urls: string[], useAuthenticatedFetch: boolean, content?: string, source?: string }) => void;
 }
 
 const AVAILABLE_TOOLS = {
@@ -114,10 +114,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         onClose();
     };
 
-    const handleIngestClick = () => {
+    const handleIngestClick = async () => {
         if (manualIngestUrl.trim()) {
             const urls = manualIngestUrl.split('\n').map(u => u.trim()).filter(u => u);
-            onIngestUrl({ urls, useAuthenticatedFetch });
+
+            if (useAuthenticatedFetch) {
+                // Interactive Ingest Mode
+                if ((window as any).electronAPI) {
+                    for (const url of urls) {
+                        try {
+                            // We can only handle one interactive flow at a time reasonably
+                            // But loop works if the user is patient.
+                            const content = await (window as any).electronAPI.ingestAuth(url);
+                            onIngestUrl({ urls: [], useAuthenticatedFetch: true, content, source: url });
+                        } catch (error) {
+                            console.error('Interactive ingest failed:', error);
+                            alert(`Failed to ingest ${url}: ${error}`);
+                        }
+                    }
+                } else {
+                    alert("Authenticated ingest requires the desktop application (Electron).");
+                }
+            } else {
+                // Bulk Server-Side Ingest
+                onIngestUrl({ urls, useAuthenticatedFetch: false });
+            }
+
             setManualIngestUrl('');
         }
     };

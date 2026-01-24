@@ -93,7 +93,7 @@ const App: React.FC = () => {
         }
     };
 
-    const handleIngestUrl = (data: { urls: string[], useAuthenticatedFetch: boolean }) => {
+    const handleIngestUrl = (data: { urls: string[], useAuthenticatedFetch: boolean, content?: string, source?: string }) => {
         socket.emit('ingest-url', data);
     };
 
