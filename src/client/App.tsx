@@ -42,6 +42,16 @@ const App: React.FC = () => {
         return saved ? JSON.parse(saved) : DEFAULT_CONFIG;
     });
 
+    const [toast, setToast] = useState<{ message: string, type: 'success' | 'error' | 'info' } | null>(null);
+
+    const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+        setToast({ message, type });
+        // Auto dismiss
+        setTimeout(() => {
+            setToast(null);
+        }, 3000);
+    };
+
     useEffect(() => {
         function onConnect() {
             setIsConnected(true);
@@ -57,14 +67,28 @@ const App: React.FC = () => {
             setMessages(history);
         }
 
+        function onToken(data: { text: string }) {
+            setMessages(prev => {
+                const lastMsg = prev[prev.length - 1];
+                if (lastMsg && lastMsg.role === 'assistant') {
+                    // Update last message
+                    const updatedMsg = { ...lastMsg, content: (lastMsg.content || '') + data.text };
+                    return [...prev.slice(0, -1), updatedMsg];
+                } else {
+                    // Start new message
+                    return [...prev, { role: 'assistant', content: data.text }];
+                }
+            });
+        }
+
         function onNotification(data: { type: 'success' | 'error', message: string }) {
-            // Simple alert for now, could be a toast later
-            alert(`${data.type.toUpperCase()}: ${data.message}`);
+            showToast(data.message, data.type);
         }
 
         socket.on('connect', onConnect);
         socket.on('disconnect', onDisconnect);
         socket.on('history', onHistory);
+        socket.on('token', onToken);
         socket.on('notification', onNotification);
 
         // If already connected when mounting
@@ -76,15 +100,17 @@ const App: React.FC = () => {
             socket.off('connect', onConnect);
             socket.off('disconnect', onDisconnect);
             socket.off('history', onHistory);
+            socket.off('token', onToken);
             socket.off('notification', onNotification);
         };
-    }, []);
+    }, []); // Removed 'config' dependency to avoid re-bind loops, config is sent on connect/change separately
 
     const handleSaveConfig = (newConfig: any) => {
         const fullConfig = { ...DEFAULT_CONFIG, ...newConfig };
         setConfig(fullConfig);
         localStorage.setItem('ai_buddy_config', JSON.stringify(fullConfig));
         socket.emit('configure', fullConfig);
+        showToast('Settings saved', 'success');
     };
 
     const handleResetKnowledge = () => {
@@ -95,6 +121,9 @@ const App: React.FC = () => {
 
     const handleIngestUrl = (data: { urls: string[], useAuthenticatedFetch: boolean, content?: string, source?: string }) => {
         socket.emit('ingest-url', data);
+        if (data.urls.length > 0) {
+            showToast(`Ingesting ${data.urls.length} URL(s)...`, 'info');
+        }
     };
 
     const sendMessage = (text: string) => {
@@ -107,7 +136,7 @@ const App: React.FC = () => {
     };
 
     return (
-        <div className="app-container">
+        <div className="app-container" style={{ position: 'relative' }}>
             <ChatPanel
                 messages={messages}
                 onSendMessage={sendMessage}
@@ -122,9 +151,29 @@ const App: React.FC = () => {
                 currentConfig={config}
                 onResetKnowledge={handleResetKnowledge}
                 onIngestUrl={handleIngestUrl}
+                onShowToast={showToast}
             />
 
             {!isConnected && <div className="status-bar disconnected">Disconnected from Server</div>}
+
+            {toast && (
+                <div style={{
+                    position: 'fixed',
+                    bottom: '20px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    backgroundColor: toast.type === 'error' ? '#d32f2f' : toast.type === 'success' ? '#2e7d32' : '#0288d1',
+                    color: 'white',
+                    padding: '12px 24px',
+                    borderRadius: '4px',
+                    zIndex: 10000,
+                    boxShadow: '0 3px 6px rgba(0,0,0,0.2)',
+                    fontWeight: 500,
+                    fontSize: '14px',
+                }}>
+                    {toast.message}
+                </div>
+            )}
         </div>
     );
 };

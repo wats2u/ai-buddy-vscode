@@ -183,7 +183,9 @@ io.on('connection', (socket) => {
         const { text } = data;
 
         try {
-            const response = await agent.processMessage(text);
+            const response = await agent.processMessage(text, (token) => {
+                socket.emit('token', { text: token });
+            });
             // Broadcast history update (could be optimized to just send the delta)
             io.emit('history', agent.getHistory());
         } catch (error: any) {

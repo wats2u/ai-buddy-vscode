@@ -14,11 +14,18 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, o
     const [inputValue, setInputValue] = React.useState('');
     const [isLoading, setIsLoading] = React.useState(false);
 
+    const messagesEndRef = React.useRef<HTMLDivElement>(null);
+
     // Watch for new messages to clear loading state (simple heuristic)
     React.useEffect(() => {
         if (messages.length > 0 && messages[messages.length - 1].role !== 'user') {
             setIsLoading(false);
         }
+    }, [messages]);
+
+    // Auto-scroll to bottom
+    React.useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
     const handleSend = () => {
@@ -76,6 +83,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, o
                         <div className="dot"></div>
                     </div>
                 )}
+                <div ref={messagesEndRef} />
             </div>
 
             <div className="input-area">

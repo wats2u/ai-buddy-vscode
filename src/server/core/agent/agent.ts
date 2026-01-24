@@ -46,15 +46,15 @@ export class Agent {
         return this.currentMode;
     }
 
-    public async processMessage(userContent: string): Promise<string> {
+    public async processMessage(userContent: string, onChunk?: (token: string) => void): Promise<string> {
         // Add user message via a helper to ensure it's not mutated during retries
         const newHistory = [...this.history, { role: 'user', content: userContent } as IMessage];
         this.history = newHistory;
 
-        return this.runExecutionLoop();
+        return this.runExecutionLoop(onChunk);
     }
 
-    private async runExecutionLoop(): Promise<string> {
+    private async runExecutionLoop(onChunk?: (token: string) => void): Promise<string> {
         const MAX_TURNS = 5;
         let turn = 0;
 
@@ -87,7 +87,7 @@ export class Agent {
             ];
 
             // Call LLM
-            const responseMessage = await this.llmClient.complete(messages, toolDefinitions);
+            const responseMessage = await this.llmClient.complete(messages, toolDefinitions, onChunk);
 
             // If it's just text, return it
             if (!responseMessage.tool_calls || responseMessage.tool_calls.length === 0) {

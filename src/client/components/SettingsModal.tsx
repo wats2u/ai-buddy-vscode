@@ -8,6 +8,7 @@ interface SettingsModalProps {
     currentConfig: any;
     onResetKnowledge: () => void;
     onIngestUrl: (data: { urls: string[], useAuthenticatedFetch: boolean, content?: string, source?: string }) => void;
+    onShowToast: (message: string, type: 'success' | 'error' | 'info') => void;
 }
 
 const AVAILABLE_TOOLS = {
@@ -42,7 +43,7 @@ const AVAILABLE_TOOLS = {
 };
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
-    isOpen, onClose, onSave, currentConfig, onResetKnowledge, onIngestUrl
+    isOpen, onClose, onSave, currentConfig, onResetKnowledge, onIngestUrl, onShowToast
 }) => {
     const [activeTab, setActiveTab] = useState('general');
 
@@ -127,13 +128,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             // But loop works if the user is patient.
                             const content = await (window as any).electronAPI.ingestAuth(url);
                             onIngestUrl({ urls: [], useAuthenticatedFetch: true, content, source: url });
+                            onShowToast(`Successfully ingested content from ${url}`, 'success');
                         } catch (error) {
                             console.error('Interactive ingest failed:', error);
-                            alert(`Failed to ingest ${url}: ${error}`);
+                            onShowToast(`Failed to ingest ${url}: ${error}`, 'error');
                         }
                     }
                 } else {
-                    alert("Authenticated ingest requires the desktop application (Electron).");
+                    onShowToast("Authenticated ingest requires the desktop application (Electron).", 'error');
                 }
             } else {
                 // Bulk Server-Side Ingest

@@ -9,8 +9,10 @@ if (require('electron-squirrel-startup')) {
 
 let serverProcess: any;
 
+let mainWindow: BrowserWindow | null = null;
+
 const createWindow = () => {
-    const mainWindow = new BrowserWindow({
+    mainWindow = new BrowserWindow({
         width: 1000,
         height: 800,
         webPreferences: {
@@ -33,6 +35,10 @@ const createWindow = () => {
         // Or we can try to connect to the dev server if running.
         mainWindow.loadURL('http://localhost:3000');
     }
+
+    mainWindow.on('closed', () => {
+        mainWindow = null;
+    });
 };
 
 const startServer = () => {
@@ -93,7 +99,9 @@ app.on('ready', () => {
                     nodeIntegration: false,
                     contextIsolation: true
                 },
-                autoHideMenuBar: true
+                autoHideMenuBar: true,
+                parent: mainWindow || undefined,
+                modal: true
             });
 
             authWindow.loadURL(url);
@@ -135,6 +143,7 @@ app.on('ready', () => {
             const pollInterval = setInterval(async () => {
                 if (authWindow.isDestroyed()) {
                     clearInterval(pollInterval);
+                    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.focus();
                     reject(new Error('Window closed by user'));
                     return;
                 }
@@ -145,8 +154,10 @@ app.on('ready', () => {
                         // Grab text content
                         const content = await authWindow.webContents.executeJavaScript('document.body.innerText');
                         authWindow.close();
+                        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.focus();
                         resolve(content);
                     } catch (err) {
+                        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.focus();
                         reject(err);
                     }
                 }
@@ -154,7 +165,8 @@ app.on('ready', () => {
 
             authWindow.on('closed', () => {
                 clearInterval(pollInterval);
-                // If resolved already, this is no-op
+                if (mainWindow && !mainWindow.isDestroyed()) mainWindow.focus();
+                // If resolved already, this is no-op (Promise logic handles single settlement)
                 // If not, it means user closed without clicking
                 reject(new Error('Ingestion cancelled by user'));
             });
