@@ -14,7 +14,8 @@ interface SettingsModalProps {
 const AVAILABLE_TOOLS = {
     general: [
         { id: 'web_search', name: 'Web Search' },
-        { id: 'read_url', name: 'Read URL Content' }
+        { id: 'read_url', name: 'Read URL Content' },
+        { id: 'powershell_command', name: 'PowerShell Command Execution' }
     ],
     redmine: [
         { id: 'search_redmine_issues', name: 'Search Tickets' },

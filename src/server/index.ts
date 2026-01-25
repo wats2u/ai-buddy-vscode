@@ -52,6 +52,7 @@ import { GreylogClient } from './integrations/greylog';
 import { SearchLogsTool } from './core/tools/implementations/greylogTools';
 import { BrmClient } from './integrations/brm'; // BRM Import
 import { GetBrmDeviceTool, SearchBrmDevicesTool, GetBrmUserTool } from './core/tools/implementations/brmTools'; // BRM Tools Import
+import { PowerShellTool } from './core/tools/implementations/powershellTool';
 import path from 'path';
 import { PDFParse } from 'pdf-parse';
 
@@ -88,6 +89,7 @@ agent.getRegistry().registerTool(new SearchLogsTool(greylogClient));
 agent.getRegistry().registerTool(new GetBrmDeviceTool(brmClient));
 agent.getRegistry().registerTool(new SearchBrmDevicesTool(brmClient));
 agent.getRegistry().registerTool(new GetBrmUserTool(brmClient));
+agent.getRegistry().registerTool(new PowerShellTool());
 
 io.on('connection', (socket) => {
     console.log('Client connected');
@@ -256,10 +258,18 @@ io.on('connection', (socket) => {
         try {
             console.log("Received tool approval:", data);
             const response = await agent.approveToolCall(data.toolCallId);
-            socket.emit('message', {
-                role: 'assistant',
-                content: response
-            });
+
+            // Broadcast history update
+            io.emit('history', agent.getHistory());
+
+            if (response && response.includes('[APPROVAL_REQUIRED]')) {
+                socket.emit('token', { text: response });
+            } else {
+                socket.emit('message', {
+                    role: 'assistant',
+                    content: response
+                });
+            }
         } catch (error: any) {
             console.error('Tool approval error:', error);
             socket.emit('error', 'Failed to approve tool');

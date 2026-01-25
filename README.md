@@ -16,6 +16,8 @@ AI Buddy is a local-first, modular AI assistant designed to help IT professional
   - **Active Directory**: Search users, groups, computers.
   - **Greylog**: Search logs.
   - **BRM**: Manage devices and users.
+- **PowerShell**: Execute arbitrary PowerShell commands on the host (with approval).
+- **Human-in-the-Loop (HITL)**: Security mechanism ensuring sensitive actions (like PowerShell or Ticket Updates) require explicit user approval.
 - **Configuration**: Runtime UI for LLM (LiteLM/Ollama), Embeddings, and Integrations. Custom system prompts and tool toggles.
 
 ## Architecture
