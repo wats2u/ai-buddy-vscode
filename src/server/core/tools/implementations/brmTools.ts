@@ -49,12 +49,49 @@ export class GetBrmDeviceTool implements ITool {
         if (d.cpuName) parts.push(`Processor: ${d.cpuName}`);
         if (d.cpuSpeed) parts.push(`CPU Speed: ${d.cpuSpeed} MHz`);
         if (d.installedRam) {
-            const ramGB = (d.installedRam / (1024 * 1024 * 1024)).toFixed(2);
+            // RAM is in KB, convert to GB
+            const ramGB = (d.installedRam / (1024 * 1024)).toFixed(2);
             parts.push(`Memory: ${ramGB} GB`);
         }
+
+        if (d.videocard && Array.isArray(d.videocard) && d.videocard.length > 0) {
+            parts.push(`Video Card(s):`);
+            d.videocard.forEach((vc: any) => {
+                let info = `  - ${vc.description}`;
+                if (vc.ram) {
+                    // Assuming VRAM is in Bytes or KB? 
+                    // Example had 2097148. 2097148 / 1024 / 1024 = 2GB. So it is KB.
+                    const vramGB = (vc.ram / (1024 * 1024)).toFixed(2);
+                    info += ` (${vramGB} GB)`;
+                }
+                parts.push(info);
+            });
+        }
+
+        if (d.physicalDrive && Array.isArray(d.physicalDrive) && d.physicalDrive.length > 0) {
+            parts.push(`Storage:`);
+            d.physicalDrive.forEach((dr: any) => {
+                let info = `  - ${dr.model}`;
+                if (dr.size) {
+                    // Example 244191 = 238GB. So it is MB.
+                    const sizeGB = (dr.size / 1024).toFixed(2);
+                    info += ` (${sizeGB} GB)`;
+                }
+                if (dr.driveMediaType) info += ` [${dr.driveMediaType}]`;
+                parts.push(info);
+            });
+        }
+
         if (d.biosVersion) parts.push(`BIOS Version: ${d.biosVersion}`);
         if (d.osName) parts.push(`Operating System: ${d.osName}`);
         if (d.osVersion) parts.push(`OS Version: ${d.osVersion}`);
+
+        if (d.adGroups && Array.isArray(d.adGroups) && d.adGroups.length > 0) {
+            parts.push(``);
+            parts.push(`AD Groups:`);
+            parts.push(`---------`);
+            d.adGroups.forEach((g: string) => parts.push(`- ${g}`));
+        }
 
         if (d.personName) {
             parts.push(``);
@@ -159,8 +196,13 @@ export class GetBrmUserTool implements ITool {
             if (user.accountName) parts.push(`Account Name: ${user.accountName}`);
             if (user.domain) parts.push(`Domain: ${user.domain}`);
             if (user.displayName) parts.push(`Display Name: ${user.displayName}`);
-            if (user.email) parts.push(`Email: ${user.email}`);
-            if (user.personId) parts.push(`Person ID: ${user.personId}`);
+            if (user.emailAddress || user.email) parts.push(`Email: ${user.emailAddress || user.email}`);
+            if (user.internetEmail !== undefined) parts.push(`Internet Email: ${user.internetEmail}`);
+            if (user.employeeId) parts.push(`Employee ID: ${user.employeeId}`);
+
+            if (user.extensionAttribute1) parts.push(`Extension Attribute 1: ${user.extensionAttribute1}`);
+            if (user.homePostalAddress) parts.push(`Home Postal Address: ${user.homePostalAddress}`);
+
 
             if (user.department || user.title || user.office) {
                 parts.push(``);
@@ -171,12 +213,21 @@ export class GetBrmUserTool implements ITool {
                 if (user.office) parts.push(`Office: ${user.office}`);
             }
 
-            if (user.enabled !== undefined || user.lastLogon) {
+            parts.push(``);
+            parts.push(`Account Status:`);
+            parts.push(`--------------`);
+            if (user.enabled !== undefined) parts.push(`Enabled: ${user.enabled}`);
+            if (user.isAccountLockedOut !== undefined) parts.push(`Locked Out: ${user.isAccountLockedOut}`);
+            if (user.accountLockoutTime) parts.push(`Lockout Time: ${user.accountLockoutTime}`);
+            if (user.lastLogon) parts.push(`Last Logon: ${user.lastLogon}`);
+            if (user.lastPasswordSet) parts.push(`Last Password Set: ${user.lastPasswordSet}`);
+            if (user.badLogonCount !== undefined) parts.push(`Bad Logon Count: ${user.badLogonCount}`);
+
+            if (user.memberOfDisplay && Array.isArray(user.memberOfDisplay) && user.memberOfDisplay.length > 0) {
                 parts.push(``);
-                parts.push(`Account Status:`);
-                parts.push(`--------------`);
-                if (user.enabled !== undefined) parts.push(`Enabled: ${user.enabled}`);
-                if (user.lastLogon) parts.push(`Last Logon: ${user.lastLogon}`);
+                parts.push(`Group Memberships:`);
+                parts.push(`-----------------`);
+                user.memberOfDisplay.forEach((g: string) => parts.push(`- ${g}`));
             }
 
             return parts.join('\n');
