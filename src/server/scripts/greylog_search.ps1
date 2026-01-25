@@ -281,87 +281,91 @@ try {
         -Uri $ajaxUrl `
         -WebSession $session `
         -Headers $headers `
-        -UseDefaultCredentials
-
-    Write-DebugLog "AJAX Response Code: $($ajaxResponse.StatusCode)"
+        Write-DebugLog "AJAX Response Code: $($ajaxResponse.StatusCode)"
     Write-DebugLog "AJAX Content Length: $($ajaxResponse.Content.Length)"
     
-    # Parse the HTML table
-    $parsedResults = Parse-HtmlTable -HtmlContent $ajaxResponse.Content
-    
-    # Check if we found any results
-    if ($parsedResults -and $parsedResults.Count -gt 0) {
-        Write-DebugLog "Found $($parsedResults.Count) results via Table Parsing."
-        # Return the parsed results to pipeline
-        $parsedResults
-    }
-    else {
-        Write-DebugLog "No table results found. Checking fallback method..."
-        # Fallback logic
-        if ($ajaxResponse.Content -match "Retrieved (\d+) of (\d+)") {
-            $resultCount = $matches[1]
-            $totalCount = $matches[2]
-            Write-DebugLog "Found status text: Retrieved $resultCount of $totalCount"
-            
-            # Try to extract event data directly from the HTML
-            $events = @()
-            $rowPattern = '(?s)<tr[^>]*>(.*?)</tr>'
-            $rowMatches = [regex]::Matches($ajaxResponse.Content, $rowPattern)
-            
-            if ($rowMatches.Count -gt 1) {
-                Write-DebugLog "Found $($rowMatches.Count) raw tr rows."
-                # First row is likely headers, skip it
-                for ($i = 1; $i -lt [Math]::Min(21, $rowMatches.Count); $i++) {
-                    $rowHtml = $rowMatches[$i].Groups[1].Value
-                    $cellPattern = '<td[^>]*>(.*?)</td>'
-                    $cellMatches = [regex]::Matches($rowHtml, $cellPattern)
-                    
-                    if ($cellMatches.Count -gt 0) {
-                        $event = [PSCustomObject]@{
-                            Host     = if ($cellMatches.Count -gt 0) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[0].Groups[1].Value.Trim()) } else { "" }
-                            Facility = if ($cellMatches.Count -gt 1) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[1].Groups[1].Value.Trim()) } else { "" }
-                            Priority = if ($cellMatches.Count -gt 2) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[2].Groups[1].Value.Trim()) } else { "" }
-                            DateTime = if ($cellMatches.Count -gt 3) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[3].Groups[1].Value.Trim()) } else { "" }
-                            Message  = if ($cellMatches.Count -gt 4) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[4].Groups[1].Value.Trim()) } else { "" }
+    if (-not [string]::IsNullOrWhiteSpace($ajaxResponse.Content)) {
+        # Parse the HTML table
+        $parsedResults = Parse-HtmlTable -HtmlContent $ajaxResponse.Content
+        
+        # Check if we found any results
+        if ($parsedResults -and $parsedResults.Count -gt 0) {
+            Write-DebugLog "Found $($parsedResults.Count) results via Table Parsing."
+            # Return the parsed results to pipeline
+            $parsedResults
+        }
+        else {
+            Write-DebugLog "No table results found. Checking fallback method..."
+            # Fallback logic
+            if ($ajaxResponse.Content -match "Retrieved (\d+) of (\d+)") {
+                $resultCount = $matches[1]
+                $totalCount = $matches[2]
+                Write-DebugLog "Found status text: Retrieved $resultCount of $totalCount"
+                
+                # Try to extract event data directly from the HTML
+                $events = @()
+                $rowPattern = '(?s)<tr[^>]*>(.*?)</tr>'
+                $rowMatches = [regex]::Matches($ajaxResponse.Content, $rowPattern)
+                
+                if ($rowMatches.Count -gt 1) {
+                    Write-DebugLog "Found $($rowMatches.Count) raw tr rows."
+                    # First row is likely headers, skip it
+                    for ($i = 1; $i -lt [Math]::Min(21, $rowMatches.Count); $i++) {
+                        $rowHtml = $rowMatches[$i].Groups[1].Value
+                        $cellPattern = '<td[^>]*>(.*?)</td>'
+                        $cellMatches = [regex]::Matches($rowHtml, $cellPattern)
+                        
+                        if ($cellMatches.Count -gt 0) {
+                            $event = [PSCustomObject]@{
+                                Host     = if ($cellMatches.Count -gt 0) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[0].Groups[1].Value.Trim()) } else { "" }
+                                Facility = if ($cellMatches.Count -gt 1) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[1].Groups[1].Value.Trim()) } else { "" }
+                                Priority = if ($cellMatches.Count -gt 2) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[2].Groups[1].Value.Trim()) } else { "" }
+                                DateTime = if ($cellMatches.Count -gt 3) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[3].Groups[1].Value.Trim()) } else { "" }
+                                Message  = if ($cellMatches.Count -gt 4) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[4].Groups[1].Value.Trim()) } else { "" }
+                            }
+                            $events += $event
                         }
-                        $events += $event
+                    }
+                    
+                    if ($events.Count -gt 0) {
+                        Write-DebugLog "Extracted $($events.Count) events from raw HTML."
+                        $events
+                    }
+                    else {
+                        Write-DebugLog "Could not extract events."
+                        # If direct extraction failed, return raw content structure
+                        [PSCustomObject]@{
+                            ResultCount  = $resultCount
+                            TotalCount   = $totalCount
+                            RawContent   = $ajaxResponse.Content
+                            IsRawContent = $true
+                            SearchQuery  = $searchQuery
+                            StartDate    = $startDateStr
+                            EndDate      = $endDateStr
+                        }
                     }
                 }
-                
-                if ($events.Count -gt 0) {
-                    Write-DebugLog "Extracted $($events.Count) events from raw HTML."
-                    $events
-                }
                 else {
-                    Write-DebugLog "Could not extract events."
-                    # If direct extraction failed, return raw content structure
+                    Write-DebugLog "No rows found."
+                    # No rows, raw fallback
                     [PSCustomObject]@{
                         ResultCount  = $resultCount
                         TotalCount   = $totalCount
                         RawContent   = $ajaxResponse.Content
                         IsRawContent = $true
-                        SearchQuery  = $searchQuery
-                        StartDate    = $startDateStr
-                        EndDate      = $endDateStr
                     }
                 }
             }
             else {
-                Write-DebugLog "No rows found."
-                # No rows, raw fallback
-                [PSCustomObject]@{
-                    ResultCount  = $resultCount
-                    TotalCount   = $totalCount
-                    RawContent   = $ajaxResponse.Content
-                    IsRawContent = $true
-                }
+                Write-DebugLog "No 'Retrieved X of Y' text found."
+                # Empty
+                @()
             }
         }
-        else {
-            Write-DebugLog "No 'Retrieved X of Y' text found."
-            # Empty
-            @()
-        }
+    }
+    else {
+        Write-DebugLog "AJAX Response Content is empty."
+        @()
     }
 }
 catch {
