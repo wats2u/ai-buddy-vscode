@@ -46,7 +46,7 @@ Write-DebugLog "Filters - EventId: $EventId, ReturnCode: $ReturnCode, Host: $Hos
 Add-Type -AssemblyName System.Web
 
 # Function to parse HTML table (internal helper)
-function Parse-HtmlTable {
+function Convert-HtmlTable {
     param (
         [Parameter(Mandatory = $true)]
         [string]$HtmlContent
@@ -280,13 +280,14 @@ try {
     $ajaxResponse = Invoke-WebRequest -UseBasicParsing `
         -Uri $ajaxUrl `
         -WebSession $session `
-        -Headers $headers `
-        Write-DebugLog "AJAX Response Code: $($ajaxResponse.StatusCode)"
+        -Headers $headers
+    
+    Write-DebugLog "AJAX Response Code: $($ajaxResponse.StatusCode)"
     Write-DebugLog "AJAX Content Length: $($ajaxResponse.Content.Length)"
     
     if (-not [string]::IsNullOrWhiteSpace($ajaxResponse.Content)) {
         # Parse the HTML table
-        $parsedResults = Parse-HtmlTable -HtmlContent $ajaxResponse.Content
+        $parsedResults = Convert-HtmlTable -HtmlContent $ajaxResponse.Content
         
         # Check if we found any results
         if ($parsedResults -and $parsedResults.Count -gt 0) {
@@ -316,14 +317,14 @@ try {
                         $cellMatches = [regex]::Matches($rowHtml, $cellPattern)
                         
                         if ($cellMatches.Count -gt 0) {
-                            $event = [PSCustomObject]@{
+                            $logEvent = [PSCustomObject]@{
                                 Host     = if ($cellMatches.Count -gt 0) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[0].Groups[1].Value.Trim()) } else { "" }
                                 Facility = if ($cellMatches.Count -gt 1) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[1].Groups[1].Value.Trim()) } else { "" }
                                 Priority = if ($cellMatches.Count -gt 2) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[2].Groups[1].Value.Trim()) } else { "" }
                                 DateTime = if ($cellMatches.Count -gt 3) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[3].Groups[1].Value.Trim()) } else { "" }
                                 Message  = if ($cellMatches.Count -gt 4) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[4].Groups[1].Value.Trim()) } else { "" }
                             }
-                            $events += $event
+                            $events += $logEvent
                         }
                     }
                     
