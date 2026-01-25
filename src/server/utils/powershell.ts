@@ -23,7 +23,9 @@ export class PowerShellClient {
             });
 
             psProcess.stderr.on('data', (data) => {
-                stderr += data.toString();
+                const msg = data.toString();
+                console.error(`[PS-ERR] ${msg}`);
+                stderr += msg;
             });
 
             psProcess.on('close', (code) => {

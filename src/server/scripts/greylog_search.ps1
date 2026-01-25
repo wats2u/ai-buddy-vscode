@@ -31,6 +31,17 @@ param(
     [string]$EndDate = (Get-Date).ToString("yyyy-MM-dd")
 )
 
+# Helper for debug logging to stderr (captured by Node process)
+function Write-DebugLog {
+    param([string]$Msg)
+    $timestamp = Get-Date -Format "HH:mm:ss"
+    [Console]::Error.WriteLine("[$timestamp] [Greylog-Debug] $Msg")
+}
+
+Write-DebugLog "Starting search script..."
+Write-DebugLog "BaseUrl: $BaseUrl"
+Write-DebugLog "Filters - EventId: $EventId, ReturnCode: $ReturnCode, Host: $HostName, Message: $Message"
+
 # Add reference to System.Web for HttpUtility
 Add-Type -AssemblyName System.Web
 
@@ -41,6 +52,8 @@ function Parse-HtmlTable {
         [string]$HtmlContent
     )
     
+    Write-DebugLog "Parsing HTML content..."
+    
     # Extract table rows using regex
     $results = @()
     
@@ -48,7 +61,7 @@ function Parse-HtmlTable {
     if (-not ($HtmlContent -match '<table[^>]*class="tbl"[^>]*>(?<tableContent>.*?)</table>')) {
         # Try a more generic pattern
         if (-not ($HtmlContent -match '<table[^>]*>(?<tableContent>.*?)</table>')) {
-            # Write-Host "Could not find table in HTML content" -ForegroundColor Yellow
+            Write-DebugLog "Could not find table in HTML content"
             return $results
         }
     }
@@ -73,6 +86,7 @@ function Parse-HtmlTable {
         $headerText = [System.Text.RegularExpressions.Regex]::Replace($headerText, '<[^>]*>', '')
         $headers += $headerText
     }
+    Write-DebugLog "Found $($headers.Count) headers: $($headers -join ', ')"
     
     # If we found headers, extract the rows
     if ($headers.Count -gt 0) {
@@ -86,6 +100,8 @@ function Parse-HtmlTable {
             $rowMatches = [regex]::Matches($tableContent, $rowPattern)
         }
         
+        Write-DebugLog "Found $($rowMatches.Count) rows."
+
         foreach ($rowMatch in $rowMatches) {
             $rowHtml = $rowMatch.Groups[1].Value
             
@@ -138,10 +154,6 @@ if ([string]::IsNullOrWhiteSpace($EventId) -and
     [string]::IsNullOrWhiteSpace($ReturnCode) -and 
     [string]::IsNullOrWhiteSpace($HostName) -and 
     [string]::IsNullOrWhiteSpace($Message)) {
-    # throw "At least one search parameter (EventId, ReturnCode, HostName, or Message) must be provided."
-    # Allowing * wildcard search if filters empty, consistent with previous behavior? 
-    # User's script throws. I will respect that or handle it in TS.
-    # For now, let's allow it but warn.
     Write-Warning "No filters provided. Searching *."
 }
 
@@ -168,6 +180,7 @@ $searchQuery = $searchQuery.Trim()
 if ([string]::IsNullOrWhiteSpace($searchQuery)) {
     $searchQuery = "*"
 }
+Write-DebugLog "Target SearchQuery: $searchQuery"
 
 # URL encode the search query
 $encodedSearch = [System.Web.HttpUtility]::UrlEncode($searchQuery)
@@ -181,6 +194,7 @@ try {
     if ($BaseUrl.EndsWith("/")) {
         $BaseUrl = $BaseUrl.Substring(0, $BaseUrl.Length - 1)
     }
+    Write-DebugLog "Parsed Domain: $domain"
 }
 catch {
     Write-Error "Invalid BaseUrl provided: $BaseUrl"
@@ -203,17 +217,23 @@ $session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-USAGE", "true"
 
 # First, get a session by visiting the main page
 try {
-    # Write-Host "Getting initial session..." -ForegroundColor Cyan
+    Write-DebugLog "Getting initial session from $BaseUrl/search/ ..."
     $initialResponse = Invoke-WebRequest -UseBasicParsing `
         -Uri "$BaseUrl/search/" `
         -WebSession $session `
         -UseDefaultCredentials
     
+    Write-DebugLog "Initial Response Code: $($initialResponse.StatusCode)"
+
     # Extract PHPSESSID if it was set
     $phpSessionCookie = $initialResponse.Headers["Set-Cookie"] | Where-Object { $_ -match "PHPSESSID=([^;]+)" }
     if ($phpSessionCookie) {
         $phpSessionId = $matches[1]
+        Write-DebugLog "PHPSESSID found: $phpSessionId"
         $session.Cookies.Add((New-Object System.Net.Cookie("PHPSESSID", $phpSessionId, "/", $domain)))
+    }
+    else {
+        Write-DebugLog "No PHPSESSID found in headers."
     }
 }
 catch {
@@ -223,15 +243,19 @@ catch {
 
 # Visit search page
 try {
-    # Write-Host "Searching with query: $searchQuery..." -ForegroundColor Cyan
+    Write-DebugLog "Constructing search URL..."
     
     # Visit the search page with our query parameters
     $searchUrl = "$BaseUrl/search/?txtsearch=$encodedSearch&mystartdate=$startDateStr&myenddate=$endDateStr"
+    Write-DebugLog "Search URL: $searchUrl"
+
     $searchResponse = Invoke-WebRequest -UseBasicParsing `
         -Uri $searchUrl `
         -WebSession $session `
         -UseDefaultCredentials
     
+    Write-DebugLog "Search Page Response Code: $($searchResponse.StatusCode)"
+
     # Now make the AJAX request that the page would normally make via JavaScript
     # Define headers for the AJAX request
     $headers = @{
@@ -251,25 +275,33 @@ try {
     
     # Make the AJAX request that the JavaScript would normally make
     $ajaxUrl = "$BaseUrl/search/ex1.php?useajax=true"
+    Write-DebugLog "AJAX URL: $ajaxUrl"
+
     $ajaxResponse = Invoke-WebRequest -UseBasicParsing `
         -Uri $ajaxUrl `
         -WebSession $session `
         -Headers $headers `
         -UseDefaultCredentials
+
+    Write-DebugLog "AJAX Response Code: $($ajaxResponse.StatusCode)"
+    Write-DebugLog "AJAX Content Length: $($ajaxResponse.Content.Length)"
     
     # Parse the HTML table
     $parsedResults = Parse-HtmlTable -HtmlContent $ajaxResponse.Content
     
     # Check if we found any results
     if ($parsedResults -and $parsedResults.Count -gt 0) {
+        Write-DebugLog "Found $($parsedResults.Count) results via Table Parsing."
         # Return the parsed results to pipeline
         $parsedResults
     }
     else {
+        Write-DebugLog "No table results found. Checking fallback method..."
         # Fallback logic
         if ($ajaxResponse.Content -match "Retrieved (\d+) of (\d+)") {
             $resultCount = $matches[1]
             $totalCount = $matches[2]
+            Write-DebugLog "Found status text: Retrieved $resultCount of $totalCount"
             
             # Try to extract event data directly from the HTML
             $events = @()
@@ -277,6 +309,7 @@ try {
             $rowMatches = [regex]::Matches($ajaxResponse.Content, $rowPattern)
             
             if ($rowMatches.Count -gt 1) {
+                Write-DebugLog "Found $($rowMatches.Count) raw tr rows."
                 # First row is likely headers, skip it
                 for ($i = 1; $i -lt [Math]::Min(21, $rowMatches.Count); $i++) {
                     $rowHtml = $rowMatches[$i].Groups[1].Value
@@ -296,9 +329,11 @@ try {
                 }
                 
                 if ($events.Count -gt 0) {
+                    Write-DebugLog "Extracted $($events.Count) events from raw HTML."
                     $events
                 }
                 else {
+                    Write-DebugLog "Could not extract events."
                     # If direct extraction failed, return raw content structure
                     [PSCustomObject]@{
                         ResultCount  = $resultCount
@@ -312,6 +347,7 @@ try {
                 }
             }
             else {
+                Write-DebugLog "No rows found."
                 # No rows, raw fallback
                 [PSCustomObject]@{
                     ResultCount  = $resultCount
@@ -322,6 +358,7 @@ try {
             }
         }
         else {
+            Write-DebugLog "No 'Retrieved X of Y' text found."
             # Empty
             @()
         }
@@ -329,6 +366,7 @@ try {
 }
 catch {
     if ($_.Exception.Message -match "No Records Found") {
+        Write-DebugLog "Exception caught: No Records Found."
         @()
     }
     else {
