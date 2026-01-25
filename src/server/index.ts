@@ -46,7 +46,7 @@ const adClient = new AdClient(
 // Initialize Vector Store
 import { VectorStore } from './rag/store';
 import { IngestUrlTool, ResetKnowledgeTool, QueryKnowledgeTool, IngestTextTool } from './core/tools/implementations/ragTools';
-import { SearchRedmineTool, GetRedmineIssueTool, GetMyRedmineIssuesTool, GetProjectIssuesTool } from './core/tools/implementations/redmineTools';
+import { SearchRedmineTool, GetRedmineIssueTool, GetMyRedmineIssuesTool, GetProjectIssuesTool, UpdateRedmineTicketTool } from './core/tools/implementations/redmineTools';
 import { GetAdUserTool, GetAdGroupTool, GetAdComputerTool, SearchAdTool } from './core/tools/implementations/adTools'; // AD Tools Import
 import { GreylogClient } from './integrations/greylog';
 import { SearchLogsTool } from './core/tools/implementations/greylogTools';
@@ -79,6 +79,7 @@ agent.getRegistry().registerTool(new SearchRedmineTool(redmineClient));
 agent.getRegistry().registerTool(new GetRedmineIssueTool(redmineClient));
 agent.getRegistry().registerTool(new GetMyRedmineIssuesTool(redmineClient));
 agent.getRegistry().registerTool(new GetProjectIssuesTool(redmineClient));
+agent.getRegistry().registerTool(new UpdateRedmineTicketTool(redmineClient));
 agent.getRegistry().registerTool(new GetAdUserTool(adClient));
 agent.getRegistry().registerTool(new GetAdGroupTool(adClient));
 agent.getRegistry().registerTool(new GetAdComputerTool(adClient));
@@ -241,9 +242,50 @@ io.on('connection', (socket) => {
             });
             // Broadcast history update (could be optimized to just send the delta)
             io.emit('history', agent.getHistory());
+
+            if (response && response.includes('[APPROVAL_REQUIRED]')) {
+                socket.emit('token', { text: response });
+            }
         } catch (error: any) {
             console.error('Agent processing error:', error);
             socket.emit('error', error.message);
+        }
+    });
+
+    socket.on('approve-tool', async (data) => {
+        try {
+            console.log("Received tool approval:", data);
+            const response = await agent.approveToolCall(data.toolCallId);
+            socket.emit('message', {
+                role: 'assistant',
+                content: response
+            });
+        } catch (error: any) {
+            console.error('Tool approval error:', error);
+            socket.emit('error', 'Failed to approve tool');
+        }
+    });
+
+    socket.on('reject-tool', async (data) => {
+        try {
+            console.log("Received tool rejection:", data);
+            const response = await agent.rejectToolCall(data.toolCallId);
+
+            // Broadcast history update (could be optimized to just send the delta)
+            io.emit('history', agent.getHistory());
+
+            if (response && response.includes('[APPROVAL_REQUIRED]')) {
+                socket.emit('token', { text: response });
+            } else {
+                socket.emit('message', {
+                    role: 'assistant',
+                    content: response
+                });
+            }
+
+        } catch (error: any) {
+            console.error('Tool rejection error:', error);
+            socket.emit('error', 'Failed to reject tool');
         }
     });
 

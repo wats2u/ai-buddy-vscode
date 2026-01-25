@@ -85,4 +85,15 @@ export class RedmineClient {
             return [];
         }
     }
+
+    public async updateIssue(issueId: number, issue: any): Promise<boolean> {
+        try {
+            const url = `/issues/${issueId}.json`;
+            await this.client.put(url, { issue });
+            return true;
+        } catch (error: any) {
+            console.error(`Redmine updateIssue(${issueId}) failed:`, error.message);
+            throw new Error(`Failed to update issue #${issueId}: ${error.message}`);
+        }
+    }
 }

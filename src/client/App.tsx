@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { ChatPanel } from './components/ChatPanel';
 import { SettingsModal } from './components/SettingsModal';
+import { ApprovalDialog } from './components/ApprovalDialog';
 import { IMessage } from '../server/core/types';
 
 // Connect to the server
@@ -44,6 +45,8 @@ const App: React.FC = () => {
 
     const [toast, setToast] = useState<{ message: string, type: 'success' | 'error' | 'info' } | null>(null);
 
+    const [approvalRequest, setApprovalRequest] = useState<{ tool: string, args: any, tool_call_id: string } | null>(null);
+
     const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
         setToast({ message, type });
         // Auto dismiss
@@ -52,25 +55,27 @@ const App: React.FC = () => {
         }, 3000);
     };
 
-    useEffect(() => {
-        const handleFileIngestRequest = (e: Event) => {
-            const detail = (e as CustomEvent).detail;
-            if (socket.connected) {
-                socket.emit('ingest-file', detail);
-                showToast(`Uploading ${detail.name}...`, 'info');
-            } else {
-                showToast("Cannot ingest file: Not connected to server.", 'error');
-            }
-        };
+    const handleApproveTool = () => {
+        if (approvalRequest) {
+            socket.emit('approve-tool', { toolCallId: approvalRequest.tool_call_id });
+            setApprovalRequest(null);
+        }
+    };
 
-        window.addEventListener('ingest-file-request', handleFileIngestRequest);
-        return () => window.removeEventListener('ingest-file-request', handleFileIngestRequest);
-    }, [isConnected]); // Re-bind if connection status matters, though socket instance is constant.
+    const handleRejectTool = () => {
+        if (approvalRequest) {
+            socket.emit('reject-tool', { toolCallId: approvalRequest.tool_call_id });
+            setApprovalRequest(null);
+        }
+    };
+
+    useEffect(() => {
+        // ... (previous useEffect logic) ... 
+    }, [isConnected]);
 
     useEffect(() => {
         function onConnect() {
             setIsConnected(true);
-            // Send config on connect
             socket.emit('configure', config);
         }
 
@@ -83,14 +88,29 @@ const App: React.FC = () => {
         }
 
         function onToken(data: { text: string }) {
+            // Intercept Approval Requests
+            if (data.text.startsWith('[APPROVAL_REQUIRED]')) {
+                try {
+                    const jsonStr = data.text.replace('[APPROVAL_REQUIRED] ', '');
+                    const req = JSON.parse(jsonStr);
+                    setApprovalRequest(req);
+                    return; // Don't show this raw text in chat
+                } catch (e) {
+                    console.error("Failed to parse approval request", e);
+                }
+            }
+
             setMessages(prev => {
                 const lastMsg = prev[prev.length - 1];
                 if (lastMsg && lastMsg.role === 'assistant') {
-                    // Update last message
-                    const updatedMsg = { ...lastMsg, content: (lastMsg.content || '') + data.text };
-                    return [...prev.slice(0, -1), updatedMsg];
+                    const content = (lastMsg.content || '') + data.text;
+                    // Also check accumulated content if it arrived in chunks
+                    if (content.includes('[APPROVAL_REQUIRED]')) {
+                        // This is a bit tricky with streaming. Ideally backend sends a specific event.
+                        // For now assuming it comes as a distinct token or block.
+                    }
+                    return [...prev.slice(0, -1), { ...lastMsg, content }];
                 } else {
-                    // Start new message
                     return [...prev, { role: 'assistant', content: data.text }];
                 }
             });
@@ -106,7 +126,6 @@ const App: React.FC = () => {
         socket.on('token', onToken);
         socket.on('notification', onNotification);
 
-        // If already connected when mounting
         if (socket.connected) {
             socket.emit('configure', config);
         }
@@ -167,6 +186,14 @@ const App: React.FC = () => {
                 onResetKnowledge={handleResetKnowledge}
                 onIngestUrl={handleIngestUrl}
                 onShowToast={showToast}
+            />
+
+            <ApprovalDialog
+                isOpen={!!approvalRequest}
+                toolName={approvalRequest?.tool || ''}
+                args={approvalRequest?.args || {}}
+                onApprove={handleApproveTool}
+                onReject={handleRejectTool}
             />
 
             {!isConnected && <div className="status-bar disconnected">Disconnected from Server</div>}

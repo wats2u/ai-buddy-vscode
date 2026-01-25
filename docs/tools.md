@@ -69,3 +69,33 @@ const AVAILABLE_TOOLS = {
 > [!IMPORTANT]
 > If you skip Step 3, the agent will silently ignore the tool even if it is registered.
 > If you skip Step 4, users cannot enable/disable it, but it will work if enabled by default in step 3.
+
+## 5. Human in the Loop (HITL) Approval
+For sensitive tools (e.g., those that modify data), you can enforce manual user approval before execution.
+
+### Implementation
+Add the `requiresApproval` flag to your tool class:
+
+```typescript
+export class MySensitiveTool implements ITool {
+    name = 'delete_database';
+    description = 'Deletes the production database.';
+    requiresApproval = true; // <--- Enable HITL
+    parameters = {
+        type: 'object',
+        properties: {
+             // ...
+             confirm: { type: 'boolean', description: 'Set to true to confirm execution after approval' }
+        }
+    };
+
+    async execute(args: any): Promise<string> {
+        if (!args.confirm) {
+            return "Please confirm this action.";
+        }
+        // ... execute logic ...
+    }
+}
+```
+
+When the agent attempts to call this tool, the system will intercept the call and return a generic `[APPROVAL_REQUIRED]` response. The frontend application should parse this and present an approval UI to the user. When the user approves, the agent will be re-invoked with `confirm: true`.

@@ -11,7 +11,7 @@ export class Agent {
     private disabledTools: string[] = [];
 
     private readonly SYSTEM_PROMPT = "You are an IT troubleshooting assistant. You can execute tools to fix issues.";
-    private readonly ENABLED_TOOLS = ['web_search', 'read_url', 'ingest_url', 'ingest_text', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_project_issues', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_ad', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user'];
+    private readonly ENABLED_TOOLS = ['web_search', 'read_url', 'ingest_url', 'ingest_text', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_project_issues', 'update_redmine_ticket', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_ad', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user'];
 
     constructor(llmClient: LiteLMClient) {
         this.llmClient = llmClient;
@@ -101,6 +101,12 @@ export class Agent {
 
                     try {
                         console.log(`Executing tool: ${fnName}`);
+
+                        // Approval Check
+                        if (tool.requiresApproval) {
+                            return `[APPROVAL_REQUIRED] {"tool": "${fnName}", "tool_call_id": "${toolCall.id}", "args": ${JSON.stringify(fnArgs)}}`;
+                        }
+
                         const result = await tool.execute(fnArgs);
                         this.history.push({
                             role: 'tool',
@@ -130,6 +136,81 @@ export class Agent {
 
     public clearHistory() {
         this.history = [];
+    }
+
+    public async approveToolCall(toolCallId: string): Promise<string> {
+        if (this.history.length === 0) return "Error: No history found.";
+        const lastMsg = this.history[this.history.length - 1];
+        // We expect the last message to be from assistant with tool calls, OR a tool response from a sibling tool
+        // But simpler check: find the tool call in the recent history
+        let toolCall: any = null;
+        let args: any = {};
+
+        // Search backwards for the tool call
+        for (let i = this.history.length - 1; i >= 0; i--) {
+            if (this.history[i].tool_calls) {
+                toolCall = this.history[i].tool_calls!.find((tc: any) => tc.id === toolCallId);
+                if (toolCall) break;
+            }
+        }
+
+        if (!toolCall) return "Error: Tool call ID not found in history.";
+
+        const fnName = toolCall.function.name;
+        const tool = this.registry.getTool(fnName);
+        if (!tool) return "Error: Tool not found.";
+
+        try {
+            console.log(`Executing approved tool: ${fnName}`);
+
+            let fnArgs = {};
+            try {
+                fnArgs = JSON.parse(toolCall.function.arguments);
+            } catch (e) { }
+
+            const result = await tool.execute(fnArgs);
+            this.history.push({
+                role: 'tool',
+                content: result,
+                tool_call_id: toolCallId
+            } as any);
+
+            // Resume the loop to let the LLM process the result
+            return this.runExecutionLoop();
+
+        } catch (err: any) {
+            this.history.push({
+                role: 'tool',
+                content: `Error executing ${fnName}: ${err.message}`,
+                tool_call_id: toolCallId
+            } as any);
+            return this.runExecutionLoop();
+        }
+    }
+
+    public async rejectToolCall(toolCallId: string): Promise<string> {
+        if (this.history.length === 0) return "Error: No history found.";
+
+        let toolCall: any = null;
+        for (let i = this.history.length - 1; i >= 0; i--) {
+            if (this.history[i].tool_calls) {
+                toolCall = this.history[i].tool_calls!.find((tc: any) => tc.id === toolCallId);
+                if (toolCall) break;
+            }
+        }
+
+        if (!toolCall) return "Error: Tool call ID not found in history.";
+
+        const fnName = toolCall.function.name;
+        console.log(`Tool rejected by user: ${fnName}`);
+
+        this.history.push({
+            role: 'tool',
+            content: "User rejected the tool execution request.",
+            tool_call_id: toolCallId
+        } as any);
+
+        return this.runExecutionLoop();
     }
 
     public getHistory(): IMessage[] {

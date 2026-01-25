@@ -20,7 +20,8 @@ const AVAILABLE_TOOLS = {
         { id: 'search_redmine_issues', name: 'Search Tickets' },
         { id: 'get_redmine_issue', name: 'Get Ticket Details' },
         { id: 'get_my_issues', name: 'Get My Issues' },
-        { id: 'get_project_issues', name: 'Get Project Issues' }
+        { id: 'get_project_issues', name: 'Get Project Issues' },
+        { id: 'update_redmine_ticket', name: 'Update Ticket (HITL)' }
     ],
     ad: [
         { id: 'get_ad_user', name: 'Get AD User' },

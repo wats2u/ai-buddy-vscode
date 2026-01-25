@@ -9,6 +9,7 @@ export interface ITool {
     name: string;
     description: string;
     parameters: any; // JSON Schema for arguments
+    requiresApproval?: boolean;
     execute(args: any): Promise<string>;
 }
 
