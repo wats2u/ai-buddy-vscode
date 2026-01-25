@@ -401,7 +401,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                             checked={useAuthenticatedFetch}
                                             onChange={(e) => setUseAuthenticatedFetch(e.target.checked)}
                                         />
-                                        <label htmlFor="chk-auth-ingest" style={{ marginBottom: 0, cursor: 'pointer' }}>Use Authenticated Fetch</label>
+                                        <label htmlFor="chk-auth-ingest" style={{ marginBottom: 0, cursor: 'pointer' }}>Use Authenticated Fetch. Required for SharePoint and other sites that require login.</label>
                                     </div>
                                     <button onClick={handleIngestClick} className="secondary-button" disabled={!manualIngestUrl.trim()}>
                                         <Database size={14} style={{ marginRight: '4px' }} /> Ingest

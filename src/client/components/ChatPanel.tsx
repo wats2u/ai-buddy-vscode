@@ -62,14 +62,16 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, o
                     </button>
                 </div>
             </header>
-
             <div className="message-list">
                 {messages.length === 0 && (
                     <div style={{ padding: '2rem', textAlign: 'center', color: '#666', marginTop: '20%' }}>
                         <h3>Welcome to AI Buddy</h3>
                         <p>Detailed, Agentic, Local.</p>
+                        <p>Ask AI Buddy to help you with your tasks.</p>
+                        <p>I have tools to help with: searching the web, Redmine, LogSearch, BRM, ActiveDirectory, Local Knowledge <i>RAG</i>, and can even execute PowerShell commands!</p>
+                        <p>Chain together tools to solve complex problems. e.g. Get all the computers mentioned in ticket 12345, look them up in BRM, and check logsearch for errors on them. If you find any errors search the web for a solution. Then post your findings back to the ticket.</p>
                         <p style={{ fontSize: '0.9em', marginTop: '10px' }}>
-                            Configure your LLM in <Settings size={12} style={{ display: 'inline' }} /> Settings.
+                            Configure your LLM, API keys, and RAG in <Settings size={12} style={{ display: 'inline' }} /> Settings.
                         </p>
                     </div>
                 )}
@@ -91,7 +93,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, o
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder="Ask AI Buddy (e.g., 'Search Redmine for...')"
+                    placeholder="Ask AI Buddy (e.g., 'Search Redmine for...' or 'What is the status of ticket 12345?' or 'Get my tickets')"
                     rows={1}
                 />
                 <button onClick={handleSend} disabled={isLoading || !inputValue.trim()}>
