@@ -29,7 +29,7 @@ export class GreylogClient {
         const scriptPath = path.join(__dirname, '../scripts/greylog_search.ps1');
 
         // Construct command to run the script file
-        let command = `& "${scriptPath}" -StartDate "${startStr}" -EndDate "${endStr}"`;
+        let command = `& "${scriptPath}" -BaseUrl "${this.baseUrl}" -StartDate "${startStr}" -EndDate "${endStr}"`;
 
         if (filters.eventId) command += ` -EventId "${filters.eventId}"`;
         if (filters.returnCode) command += ` -ReturnCode "${filters.returnCode}"`;

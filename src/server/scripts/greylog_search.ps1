@@ -9,22 +9,25 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$false)]
+    [Parameter(Mandatory = $true)]
+    [string]$BaseUrl,
+
+    [Parameter(Mandatory = $false)]
     [string]$EventId = "",
     
-    [Parameter(Mandatory=$false)]
+    [Parameter(Mandatory = $false)]
     [string]$ReturnCode = "",
     
-    [Parameter(Mandatory=$false)]
+    [Parameter(Mandatory = $false)]
     [string]$HostName = "",
     
-    [Parameter(Mandatory=$false)]
+    [Parameter(Mandatory = $false)]
     [string]$Message = "",
     
-    [Parameter(Mandatory=$false)]
+    [Parameter(Mandatory = $false)]
     [string]$StartDate = (Get-Date).AddDays(-3).ToString("yyyy-MM-dd"),
     
-    [Parameter(Mandatory=$false)]
+    [Parameter(Mandatory = $false)]
     [string]$EndDate = (Get-Date).ToString("yyyy-MM-dd")
 )
 
@@ -34,7 +37,7 @@ Add-Type -AssemblyName System.Web
 # Function to parse HTML table (internal helper)
 function Parse-HtmlTable {
     param (
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [string]$HtmlContent
     )
     
@@ -169,29 +172,48 @@ if ([string]::IsNullOrWhiteSpace($searchQuery)) {
 # URL encode the search query
 $encodedSearch = [System.Web.HttpUtility]::UrlEncode($searchQuery)
 
+# Parse BaseUrl to get Host for Cookies
+try {
+    $uri = [System.Uri]$BaseUrl
+    $domain = $uri.Host
+    
+    # Ensure BaseUrl doesn't have trailing slash
+    if ($BaseUrl.EndsWith("/")) {
+        $BaseUrl = $BaseUrl.Substring(0, $BaseUrl.Length - 1)
+    }
+}
+catch {
+    Write-Error "Invalid BaseUrl provided: $BaseUrl"
+    exit 1
+}
+
 # Create session with cookies
 $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $session.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36 Edg/134.0.0.0"
-$session.Cookies.Add((New-Object System.Net.Cookie("searchfilter", "off", "/", "usmgmt117.bethel.jw.org")))
-$session.Cookies.Add((New-Object System.Net.Cookie("linesperpage", "100", "/", "usmgmt117.bethel.jw.org")))
-$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-STRICTLY_NECESSARY", "true", "/", ".jw.org")))
-$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-FUNCTIONAL", "true", "/", ".jw.org")))
-$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-DIAGNOSTIC", "true", "/", ".jw.org")))
-$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-USAGE", "true", "/", ".jw.org")))
+
+# Set Cookies using parsed domain
+$session.Cookies.Add((New-Object System.Net.Cookie("searchfilter", "off", "/", $domain)))
+$session.Cookies.Add((New-Object System.Net.Cookie("linesperpage", "100", "/", $domain)))
+
+# Use domain for consent cookies as well (safest default if subdomains not known)
+$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-STRICTLY_NECESSARY", "true", "/", $domain)))
+$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-FUNCTIONAL", "true", "/", $domain)))
+$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-DIAGNOSTIC", "true", "/", $domain)))
+$session.Cookies.Add((New-Object System.Net.Cookie("cookieConsent-USAGE", "true", "/", $domain)))
 
 # First, get a session by visiting the main page
 try {
     # Write-Host "Getting initial session..." -ForegroundColor Cyan
     $initialResponse = Invoke-WebRequest -UseBasicParsing `
-                                        -Uri "https://usmgmt117.bethel.jw.org/search/" `
-                                        -WebSession $session `
-                                        -UseDefaultCredentials
+        -Uri "$BaseUrl/search/" `
+        -WebSession $session `
+        -UseDefaultCredentials
     
     # Extract PHPSESSID if it was set
     $phpSessionCookie = $initialResponse.Headers["Set-Cookie"] | Where-Object { $_ -match "PHPSESSID=([^;]+)" }
     if ($phpSessionCookie) {
         $phpSessionId = $matches[1]
-        $session.Cookies.Add((New-Object System.Net.Cookie("PHPSESSID", $phpSessionId, "/", "usmgmt117.bethel.jw.org")))
+        $session.Cookies.Add((New-Object System.Net.Cookie("PHPSESSID", $phpSessionId, "/", $domain)))
     }
 }
 catch {
@@ -204,36 +226,36 @@ try {
     # Write-Host "Searching with query: $searchQuery..." -ForegroundColor Cyan
     
     # Visit the search page with our query parameters
-    $searchUrl = "https://usmgmt117.bethel.jw.org/search/?txtsearch=$encodedSearch&mystartdate=$startDateStr&myenddate=$endDateStr"
+    $searchUrl = "$BaseUrl/search/?txtsearch=$encodedSearch&mystartdate=$startDateStr&myenddate=$endDateStr"
     $searchResponse = Invoke-WebRequest -UseBasicParsing `
-                                      -Uri $searchUrl `
-                                      -WebSession $session `
-                                      -UseDefaultCredentials
+        -Uri $searchUrl `
+        -WebSession $session `
+        -UseDefaultCredentials
     
     # Now make the AJAX request that the page would normally make via JavaScript
     # Define headers for the AJAX request
     $headers = @{
-        "Accept" = "*/*"
-        "Accept-Encoding" = "gzip, deflate, br, zstd"
-        "Accept-Language" = "en-US,en;q=0.9"
-        "DNT" = "1"
-        "Referer" = $searchUrl
-        "Sec-Fetch-Dest" = "empty"
-        "Sec-Fetch-Mode" = "cors"
-        "Sec-Fetch-Site" = "same-origin"
-        "sec-ch-ua" = "`"Chromium`";v=`"134`", `"Not:A-Brand`";v=`"24`", `"Microsoft Edge`";v=`"134`""
-        "sec-ch-ua-mobile" = "?0"
+        "Accept"             = "*/*"
+        "Accept-Encoding"    = "gzip, deflate, br, zstd"
+        "Accept-Language"    = "en-US,en;q=0.9"
+        "DNT"                = "1"
+        "Referer"            = $searchUrl
+        "Sec-Fetch-Dest"     = "empty"
+        "Sec-Fetch-Mode"     = "cors"
+        "Sec-Fetch-Site"     = "same-origin"
+        "sec-ch-ua"          = "`"Chromium`";v=`"134`", `"Not:A-Brand`";v=`"24`", `"Microsoft Edge`";v=`"134`""
+        "sec-ch-ua-mobile"   = "?0"
         "sec-ch-ua-platform" = "`"Windows`""
-        "X-Requested-With" = "XMLHttpRequest"
+        "X-Requested-With"   = "XMLHttpRequest"
     }
     
     # Make the AJAX request that the JavaScript would normally make
-    $ajaxUrl = "https://usmgmt117.bethel.jw.org/search/ex1.php?useajax=true"
+    $ajaxUrl = "$BaseUrl/search/ex1.php?useajax=true"
     $ajaxResponse = Invoke-WebRequest -UseBasicParsing `
-                                    -Uri $ajaxUrl `
-                                    -WebSession $session `
-                                    -Headers $headers `
-                                    -UseDefaultCredentials
+        -Uri $ajaxUrl `
+        -WebSession $session `
+        -Headers $headers `
+        -UseDefaultCredentials
     
     # Parse the HTML table
     $parsedResults = Parse-HtmlTable -HtmlContent $ajaxResponse.Content
@@ -263,11 +285,11 @@ try {
                     
                     if ($cellMatches.Count -gt 0) {
                         $event = [PSCustomObject]@{
-                            Host = if ($cellMatches.Count -gt 0) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[0].Groups[1].Value.Trim()) } else { "" }
+                            Host     = if ($cellMatches.Count -gt 0) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[0].Groups[1].Value.Trim()) } else { "" }
                             Facility = if ($cellMatches.Count -gt 1) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[1].Groups[1].Value.Trim()) } else { "" }
                             Priority = if ($cellMatches.Count -gt 2) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[2].Groups[1].Value.Trim()) } else { "" }
                             DateTime = if ($cellMatches.Count -gt 3) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[3].Groups[1].Value.Trim()) } else { "" }
-                            Message = if ($cellMatches.Count -gt 4) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[4].Groups[1].Value.Trim()) } else { "" }
+                            Message  = if ($cellMatches.Count -gt 4) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[4].Groups[1].Value.Trim()) } else { "" }
                         }
                         $events += $event
                     }
@@ -275,28 +297,31 @@ try {
                 
                 if ($events.Count -gt 0) {
                     $events
-                } else {
-                     # If direct extraction failed, return raw content structure
-                     [PSCustomObject]@{
-                        ResultCount = $resultCount
-                        TotalCount = $totalCount
-                        RawContent = $ajaxResponse.Content
+                }
+                else {
+                    # If direct extraction failed, return raw content structure
+                    [PSCustomObject]@{
+                        ResultCount  = $resultCount
+                        TotalCount   = $totalCount
+                        RawContent   = $ajaxResponse.Content
                         IsRawContent = $true
-                        SearchQuery = $searchQuery
-                        StartDate = $startDateStr
-                        EndDate = $endDateStr
+                        SearchQuery  = $searchQuery
+                        StartDate    = $startDateStr
+                        EndDate      = $endDateStr
                     }
                 }
-            } else {
-                 # No rows, raw fallback
-                 [PSCustomObject]@{
-                    ResultCount = $resultCount
-                    TotalCount = $totalCount
-                    RawContent = $ajaxResponse.Content
+            }
+            else {
+                # No rows, raw fallback
+                [PSCustomObject]@{
+                    ResultCount  = $resultCount
+                    TotalCount   = $totalCount
+                    RawContent   = $ajaxResponse.Content
                     IsRawContent = $true
                 }
             }
-        } else {
+        }
+        else {
             # Empty
             @()
         }
