@@ -33,14 +33,20 @@ export class RedmineClient {
         this.client.defaults.headers['X-Redmine-Username'] = username;
     }
 
-    public async getIssues(limit: number = 10): Promise<any[]> {
+    public async getIssues(limit: number = 20): Promise<{ issues: any[], total_count: number }> {
         try {
             const url = `/projects/${this.projectId}/issues.json?limit=${limit}&status_id=open&sort=updated_on:desc`;
             const response = await this.client.get(url);
-            return response.data.issues || [];
+            return {
+                issues: response.data.issues || [],
+                total_count: response.data.total_count || 0
+            };
         } catch (error: any) {
             console.error('Redmine getIssues failed:', error.message);
-            return [];
+            return {
+                issues: [],
+                total_count: 0
+            };
         }
     }
 

@@ -11,7 +11,7 @@ export class Agent {
     private disabledTools: string[] = [];
 
     private readonly SYSTEM_PROMPT = "You are an IT troubleshooting assistant. You can execute tools to fix issues.";
-    private readonly ENABLED_TOOLS = ['web_search', 'read_url', 'ingest_url', 'ingest_text', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_ad', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user'];
+    private readonly ENABLED_TOOLS = ['web_search', 'read_url', 'ingest_url', 'ingest_text', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_project_issues', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_ad', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user'];
 
     constructor(llmClient: LiteLMClient) {
         this.llmClient = llmClient;
