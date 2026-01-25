@@ -184,7 +184,7 @@ export class ResetKnowledgeTool implements ITool {
 
 export class QueryKnowledgeTool implements ITool {
     name = 'query_knowledge';
-    description = 'Searches the local knowledge base for relevant information.';
+    description = 'Searches the local knowledge base for relevant information and orginization knowledge.';
     parameters = {
         type: 'object',
         properties: {
