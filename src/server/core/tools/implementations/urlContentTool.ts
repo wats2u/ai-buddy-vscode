@@ -4,7 +4,7 @@ import * as cheerio from 'cheerio';
 
 export class UrlContentTool implements ITool {
     name = 'read_url';
-    description = 'Fetches and reads the main text content from a given URL. Use this to read search results or article content.';
+    description = 'Fetches and reads the main text content from a given URL. Use this to read search results, articles, or other web content.';
     parameters = {
         type: 'object',
         properties: {

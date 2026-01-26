@@ -216,7 +216,7 @@ export class QueryKnowledgeTool implements ITool {
 
 export class IngestTextTool implements ITool {
     name = 'ingest_text';
-    description = 'Saves raw text to the local knowledge base.';
+    description = 'Saves raw text to the local knowledge base for long term retrival by the agent.';
     parameters = {
         type: 'object',
         properties: {

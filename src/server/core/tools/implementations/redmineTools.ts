@@ -118,7 +118,7 @@ export class GetProjectIssuesTool implements ITool {
 
 export class UpdateRedmineTicketTool implements ITool {
     name = 'update_redmine_ticket';
-    description = 'Update a Redmine issue. Can update status, priority, description, or add notes.';
+    description = 'Update a Redmine issue or ticket. Can update status, priority, description, or add notes.';
     requiresApproval = true;
     parameters = {
         type: 'object',
@@ -126,7 +126,7 @@ export class UpdateRedmineTicketTool implements ITool {
             id: { type: 'number', description: 'The Issue ID to update' },
             status_id: { type: 'number', description: 'New Status ID (optional)' },
             priority_id: { type: 'number', description: 'New Priority ID (optional)' },
-            notes: { type: 'string', description: 'Comments/Notes to add (optional)' },
+            notes: { type: 'string', description: 'Comments/Notes to add. Markdown is supported. (optional)' },
             description: { type: 'string', description: 'New Description (optional - replaces entire description)' },
             assigned_to_id: { type: 'number', description: 'New Assignee ID (optional)' }
         },

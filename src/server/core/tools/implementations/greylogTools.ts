@@ -8,7 +8,7 @@ export class SearchLogsTool implements ITool {
         type: 'object',
         properties: {
             eventId: { type: 'string', description: 'Event ID (e.g. 4624) (optional)' },
-            returnCode: { type: 'string', description: 'Event Log Return Code description (eg. success, failed, warning, critical) (optional)' },
+            returnCode: { type: 'string', description: 'Event Log Return Code description (eg. success, fail, error, warning, critical) (optional)' },
             host: { type: 'string', description: 'Hostname of the computer generating the log. Can be a client or server. (optional)' },
             message: { type: 'string', description: 'Message content keywords. Can search for user names, computer names, or other keywords. (optional)' },
             days: { type: 'number', description: 'Number of days to search back (default 3)' }
