@@ -14,7 +14,7 @@
     "start:electron": "cross-env ELECTRON_RUN=true electron .",
     "build": "npm run build:client && npm run build:server && npm run build:electron",
     "build:client": "vite build",
-    "build:server": "tsc -p tsconfig.server.json",
+    "build:server": "tsc -p tsconfig.server.json && powershell -Command \"Copy-Item -Path src/server/scripts -Destination dist/server/scripts -Recurse -Force\"",
     "build:electron": "tsc -p tsconfig.electron.json",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
