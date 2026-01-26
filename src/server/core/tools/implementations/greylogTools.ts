@@ -3,7 +3,7 @@ import { GreylogClient } from '../../../integrations/greylog';
 
 export class SearchLogsTool implements ITool {
     name = 'search_logs';
-    description = 'Search Greylog for events. Supports filtering by EventId, ReturnCode, Host, Message.';
+    description = 'Search Greylog for events. Supports filtering by EventId, ReturnCode, Host, Message. Use the pipeline operator | to chain multiple filters.';
     parameters = {
         type: 'object',
         properties: {
@@ -30,10 +30,40 @@ export class SearchLogsTool implements ITool {
 
             if (typeof results === 'string') return results;
 
-            if (results.length === 0) return "No logs found matching criteria.";
+            if (!Array.isArray(results) || results.length === 0) {
+                return "Search successful. No logs found which match the criteria.";
+            }
 
-            // Format results
-            return JSON.stringify(results.slice(0, 20), null, 2); // Limit to top 20
+            // Format results into a table
+            let output = `Search successful. Found ${results.length} results.\n\n`;
+
+            // Define columns based on the script output
+            const headers = ['datetime', 'host', 'program', 'eventid', 'source', 'username', 'returncode', 'log'];
+
+            // Create Markdown table header
+            output += `| ${headers.map(h => h.toUpperCase()).join(' | ')} |\n`;
+            output += `| ${headers.map(() => '---').join(' | ')} |\n`;
+
+            // Add rows
+            results.slice(0, 20).forEach((row: any) => {
+                const rowStr = headers.map(header => {
+                    let val = row[header] || '';
+                    // content replacement to avoid breaking markdown table
+                    val = String(val).replace(/\n/g, ' ').replace(/\|/g, '\\|');
+                    // Truncate long log messages
+                    if (header === 'log' && val.length > 100) {
+                        val = val.substring(0, 97) + '...';
+                    }
+                    return val;
+                }).join(' | ');
+                output += `| ${rowStr} |\n`;
+            });
+
+            if (results.length > 20) {
+                output += `\n... ${results.length - 20} more results not shown. Please refine your search if needed.`;
+            }
+
+            return output;
         } catch (err: any) {
             return `Error searching logs: ${err.message}`;
         }

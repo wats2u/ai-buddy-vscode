@@ -290,10 +290,12 @@ try {
         $parsedResults = Convert-HtmlTable -HtmlContent $ajaxResponse.Content
         
         # Check if we found any results
+        $rawEvents = @()
+
+        # Check if we found any results
         if ($parsedResults -and $parsedResults.Count -gt 0) {
             Write-DebugLog "Found $($parsedResults.Count) results via Table Parsing."
-            # Return the parsed results to pipeline
-            $parsedResults
+            $rawEvents = $parsedResults
         }
         else {
             Write-DebugLog "No table results found. Checking fallback method..."
@@ -330,42 +332,29 @@ try {
                     
                     if ($events.Count -gt 0) {
                         Write-DebugLog "Extracted $($events.Count) events from raw HTML."
-                        $events
-                    }
-                    else {
-                        Write-DebugLog "Could not extract events."
-                        # If direct extraction failed, return raw content structure
-                        [PSCustomObject]@{
-                            ResultCount  = $resultCount
-                            TotalCount   = $totalCount
-                            RawContent   = $ajaxResponse.Content
-                            IsRawContent = $true
-                            SearchQuery  = $searchQuery
-                            StartDate    = $startDateStr
-                            EndDate      = $endDateStr
-                        }
+                        $rawEvents = $events
                     }
                 }
-                else {
-                    Write-DebugLog "No rows found."
-                    # No rows, raw fallback
-                    [PSCustomObject]@{
-                        ResultCount  = $resultCount
-                        TotalCount   = $totalCount
-                        RawContent   = $ajaxResponse.Content
-                        IsRawContent = $true
-                    }
-                }
-            }
-            else {
-                Write-DebugLog "No 'Retrieved X of Y' text found."
-                # Empty
-                @()
             }
         }
     }
     else {
         Write-DebugLog "AJAX Response Content is empty."
+    }
+    
+    if ($rawEvents -and $rawEvents.Count -gt 0) {
+        $rawEvents | Select-Object `
+        @{N = 'host'; E = { $_.Host } }, `
+        @{N = 'datetime'; E = { $_.DateTime -or $_.Timestamp } }, `
+        @{N = 'program'; E = { $_.Facility -or $_.Program -or $_.ApplicationName } }, `
+        @{N = 'log'; E = { $_.Message -or $_.FullMessage } }, `
+        @{N = 'eventid'; E = { $_.EventId -or $_.EventID } }, `
+        @{N = 'source'; E = { $_.Source } }, `
+        @{N = 'username'; E = { $_.Username -or $_.User } }, `
+        @{N = 'returncode'; E = { $_.ReturnCode } }
+    }
+    else {
+        Write-DebugLog "No events found to return."
         @()
     }
 }
