@@ -347,16 +347,33 @@ try {
         $firstProps = $rawEvents[0] | Get-Member -MemberType NoteProperty | Select-Object -ExpandProperty Name
         Write-DebugLog "Available Properties on row 0: $($firstProps -join ', ')"
 
-        $rawEvents | Select-Object `
-        @{N = 'host'; E = { $_.host } }, `
-        @{N = 'datetime'; E = { $_.datetimerecv -or $_.datetime } }, `
-        @{N = 'program'; E = { $_.program } }, `
-        @{N = 'log'; E = { $_.log } }, `
-        @{N = 'message'; E = { $_.message } }, `
-        @{N = 'eventid'; E = { $_.eventid } }, `
-        @{N = 'source'; E = { $_.source } }, `
-        @{N = 'username'; E = { $_.username } }, `
-        @{N = 'returncode'; E = { $_.returncode } }
+        # Helper to get first available property value
+        function Get-Value {
+            param($Obj, $Props)
+            foreach ($p in $Props) {
+                if ($Obj | Get-Member -Name $p) {
+                    $val = $Obj.$p
+                    if (-not [string]::IsNullOrWhiteSpace($val)) { return $val }
+                }
+            }
+            return ""
+        }
+
+        $formattedEvents = @()
+        foreach ($evt in $rawEvents) {
+            $formattedEvents += [PSCustomObject]@{
+                host       = Get-Value $evt @("host", "Host", "Source", "Hostname")
+                datetime   = Get-Value $evt @("datetimerecv", "datetime", "DateTime", "Timestamp", "Date/Time", "Date")
+                program    = Get-Value $evt @("program", "facility", "Facility", "Program", "ApplicationName", "Application")
+                log        = Get-Value $evt @("log", "message", "Message", "FullMessage", "ShortMessage", "Msg", "Content")
+                message    = Get-Value $evt @("message", "Message", "log", "FullMessage", "ShortMessage", "Msg", "Content")
+                eventid    = Get-Value $evt @("eventid", "EventId", "EventID", "ID")
+                source     = Get-Value $evt @("source", "Source", "ProviderName")
+                username   = Get-Value $evt @("username", "Username", "User", "AccountName")
+                returncode = Get-Value $evt @("returncode", "ReturnCode", "ResultCode")
+            }
+        }
+        $formattedEvents
     }
     else {
         Write-DebugLog "No events found to return."

@@ -51,8 +51,8 @@ export class SearchLogsTool implements ITool {
                     // content replacement to avoid breaking markdown table
                     val = String(val).replace(/\n/g, ' ').replace(/\|/g, '\\|');
                     // Truncate long log messages
-                    if (header === 'message' && val.length > 150) {
-                        val = val.substring(0, 97) + '...';
+                    if (header === 'message' && val.length > 500) {
+                        val = val.substring(0, 497) + '...';
                     }
                     return val;
                 }).join(' | ');
