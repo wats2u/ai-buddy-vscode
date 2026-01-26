@@ -58,9 +58,10 @@ function Convert-HtmlTable {
     $results = @()
     
     # First, try to find the table
-    if (-not ($HtmlContent -match '<table[^>]*class="tbl"[^>]*>(?<tableContent>.*?)</table>')) {
+    # First, try to find the table
+    if (-not ($HtmlContent -match '(?s)<table[^>]*class="tbl"[^>]*>(?<tableContent>.*?)</table>')) {
         # Try a more generic pattern
-        if (-not ($HtmlContent -match '<table[^>]*>(?<tableContent>.*?)</table>')) {
+        if (-not ($HtmlContent -match '(?s)<table[^>]*>(?<tableContent>.*?)</table>')) {
             Write-DebugLog "Could not find table in HTML content"
             return $results
         }
@@ -69,19 +70,20 @@ function Convert-HtmlTable {
     $tableContent = $matches['tableContent']
     
     # Try to extract the headers
-    $headerPattern = '<th[^>]*class="tbl-header"[^>]*>(.*?)</th>'
+    # USER TRACE SHOWS: <td class="tbl-header">
+    $headerPattern = '(?s)<(th|td)[^>]*class="tbl-header"[^>]*>(.*?)</\1>'
     $headerMatches = [regex]::Matches($tableContent, $headerPattern)
     
     if ($headerMatches.Count -eq 0) {
         # Try a more generic pattern if the specific one doesn't match
-        $headerPattern = '<th[^>]*>(.*?)</th>'
+        $headerPattern = '(?s)<th[^>]*>(.*?)</th>'
         $headerMatches = [regex]::Matches($tableContent, $headerPattern)
     }
     
     # Extract headers
     $headers = @()
     foreach ($match in $headerMatches) {
-        $headerText = $match.Groups[1].Value.Trim()
+        $headerText = $match.Groups[2].Value.Trim()
         # Clean up any HTML tags in the header
         $headerText = [System.Text.RegularExpressions.Regex]::Replace($headerText, '<[^>]*>', '')
         $headers += $headerText
@@ -106,12 +108,12 @@ function Convert-HtmlTable {
             $rowHtml = $rowMatch.Groups[1].Value
             
             # Extract cells
-            $cellPattern = '<td[^>]*class="tbl-cell"[^>]*>(.*?)</td>'
+            $cellPattern = '(?s)<td[^>]*class="tbl-cell"[^>]*>(.*?)</td>'
             $cellMatches = [regex]::Matches($rowHtml, $cellPattern)
             
             if ($cellMatches.Count -eq 0) {
                 # Try a more generic pattern if the specific one doesn't match
-                $cellPattern = '<td[^>]*>(.*?)</td>'
+                $cellPattern = '(?s)<td[^>]*>(.*?)</td>'
                 $cellMatches = [regex]::Matches($rowHtml, $cellPattern)
             }
             
@@ -289,7 +291,6 @@ try {
         # Parse the HTML table
         $parsedResults = Convert-HtmlTable -HtmlContent $ajaxResponse.Content
         
-        # Check if we found any results
         $rawEvents = @()
 
         # Check if we found any results
@@ -315,16 +316,23 @@ try {
                     # First row is likely headers, skip it
                     for ($i = 1; $i -lt [Math]::Min(21, $rowMatches.Count); $i++) {
                         $rowHtml = $rowMatches[$i].Groups[1].Value
-                        $cellPattern = '<td[^>]*>(.*?)</td>'
+                        $cellPattern = '(?s)<td[^>]*>(.*?)</td>'
                         $cellMatches = [regex]::Matches($rowHtml, $cellPattern)
                         
                         if ($cellMatches.Count -gt 0) {
                             $logEvent = [PSCustomObject]@{
-                                Host     = if ($cellMatches.Count -gt 0) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[0].Groups[1].Value.Trim()) } else { "" }
-                                Facility = if ($cellMatches.Count -gt 1) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[1].Groups[1].Value.Trim()) } else { "" }
-                                Priority = if ($cellMatches.Count -gt 2) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[2].Groups[1].Value.Trim()) } else { "" }
-                                DateTime = if ($cellMatches.Count -gt 3) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[3].Groups[1].Value.Trim()) } else { "" }
-                                Message  = if ($cellMatches.Count -gt 4) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[4].Groups[1].Value.Trim()) } else { "" }
+                                Host       = if ($cellMatches.Count -gt 0) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[0].Groups[1].Value.Trim()) } else { "" }
+                                Facility   = if ($cellMatches.Count -gt 1) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[1].Groups[1].Value.Trim()) } else { "" }
+                                Priority   = if ($cellMatches.Count -gt 2) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[2].Groups[1].Value.Trim()) } else { "" }
+                                Datetime   = if ($cellMatches.Count -gt 3) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[3].Groups[1].Value.Trim()) } else { "" }
+                                Message    = if ($cellMatches.Count -gt 4) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[4].Groups[1].Value.Trim()) } else { "" }
+                                Program    = if ($cellMatches.Count -gt 5) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[5].Groups[1].Value.Trim()) } else { "" }
+                                Log        = if ($cellMatches.Count -gt 6) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[6].Groups[1].Value.Trim()) } else { "" }
+                                EventId    = if ($cellMatches.Count -gt 7) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[7].Groups[1].Value.Trim()) } else { "" }
+                                Source     = if ($cellMatches.Count -gt 8) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[8].Groups[1].Value.Trim()) } else { "" }
+                                Username   = if ($cellMatches.Count -gt 9) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[9].Groups[1].Value.Trim()) } else { "" }
+                                UserType   = if ($cellMatches.Count -gt 10) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[10].Groups[1].Value.Trim()) } else { "" }
+                                ReturnCode = if ($cellMatches.Count -gt 11) { [System.Web.HttpUtility]::HtmlDecode($cellMatches[11].Groups[1].Value.Trim()) } else { "" }
                             }
                             $events += $logEvent
                         }
