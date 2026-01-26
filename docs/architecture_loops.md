@@ -22,11 +22,12 @@ sequenceDiagram
     
     rect rgb(240, 248, 255)
     note right of Agent: Main Execution Loop
-    loop Max 5 Turns
+    loop Max 20 Turns
         Agent->>LLM: Send History + System Prompt
         LLM-->>Agent: Returns Content OR Tool Call
         
         alt Tool Call Received
+            Agent->>Server: emit(onUpdate) -> Client shows "Executing [Tool]..."
             Agent->>Tool: Check Permissions/Approval
             
             alt Requires Approval
@@ -41,6 +42,7 @@ sequenceDiagram
             Agent->>Tool: execute(args)
             Tool-->>Agent: Returns Result string
             Agent->>Agent: Append Tool Result to History
+            Agent->>Server: emit(onUpdate) -> Client shows Result in Collapsible Box
             note right of Agent: Loop continues (Turn++)
         else Text Content Received
             Agent-->>Server: Returns final text
@@ -55,18 +57,19 @@ sequenceDiagram
 ## 1. The Agent Loop
 **File:** `src/server/core/agent/agent.ts`
 
-The core intelligence resides in the `runExecutionLoop` method. This is a `while` loop that runs for a maximum of **5 turns** per user message.
+The core intelligence resides in the `runExecutionLoop` method. This is a `while` loop that runs for a maximum of **20 turns** per user message.
 
 1.  **Construct Prompt**: The agent bundles the System Prompt and the entire conversation history.
 2.  **LLM Call**: It sends this bundle to the LLM.
 3.  **Decision**:
     *   **Text Response**: If the LLM returns text, the loop ends, and the text is returned to the user.
     *   **Tool Call**: If the LLM requests a tool execution, the loop continues.
-4.  **Execution**: The agent finds the tool, executes it, and appends the *result* to the history as a `tool` role message.
-5.  **Recursion**: The loop repeats, sending the new history (with the tool result) back to the LLM so it can interpret the data.
+4.  **Feedback**: The agent immediately fires an `onUpdate` callback to let the UI know a tool is being called.
+5.  **Execution**: The agent finds the tool, executes it, and appends the *result* to the history as a `tool` role message.
+6.  **Recursion**: The loop repeats, sending the new history (with the tool result) back to the LLM so it can interpret the data.
 
 ### Why it might freeze
-*   **Max Turns**: If the agent gets stuck in a loop (e.g., repeatedly searching the same thing), it hits the 5-turn limit and stops.
+*   **Max Turns**: If the agent gets stuck in a loop (e.g., repeatedly searching the same thing), it hits the **20-turn limit** and stops.
 *   **Long Tool Execution**: Core tools like `search_logs` or `ingest_url` might take a long time. The node process is single-threaded; purely CPU-bound tasks could block the event loop, though most tools are async I/O.
 *   **Waiting for Approval**: The agent completely pauses execution when waiting for user approval. It will *not* proceed until the `approve-tool` event is received.
 
@@ -87,19 +90,22 @@ When a tool is called:
 The server acts as the bridge:
 *   **Input**: Listens for `socket.on('message')`.
 *   **Streaming**: The `agent.processMessage` function accepts an `onChunk` callback. As the LLM generates text, chunks are emitted immediately to the client via `socket.emit('token')`.
-*   **State Sync**: After every turn, the server emits `history` to keep the client's message list in sync.
+*   **State Sync**: The agent now accepts an `onUpdate` callback. The server uses this to emit `history` events *during* the execution loop, ensuring the client sees tool calls and results as they happen, rather than waiting for the final response.
 
 ## 4. The UI Update Loop
-**File:** `src/client/App.tsx`
+**File:** `src/client/App.tsx` & `MessageBubble.tsx`
 
 The React frontend handles the visual state:
 *   **Token Accumulation**: It listens for `token` events and appends them to the last "assistant" message in real-time.
-*   **Approval Interception**: It scans incoming tokens for the specific magic string `[APPROVAL_REQUIRED]`. Use of this string triggers the `ApprovalDialog` modal and halts the chat stream until the user acts.
-*   **Optimistic Updates**: When you type a message, it appears immediately, even before the server acknowledges it.
+*   **History Sync**: It listens for `history` events to update the entire chat state (including intermediate tool calls).
+*   **Visual Enhancements**: 
+    *   **Tool Calls**: Rendered as blue "Executing: [Name]" blocks.
+    *   **Tool Results**: Rendered as collapsible "Tool Output" blocks.
+    *   **Approval**: Triggers a modal for HITL actions.
 
 ## Troubleshooting Freezes
 
 If the agent appears frozen:
 1.  **Check Terminal**: Look at the terminal running `npm run dev`. It logs every tool execution start and finish. structure: `Executing tool: <name>`.
 2.  **Check Approval**: Is there a modal hidden or did the approval request fail to parse? The agent waits indefinitely for approval.
-3.  **Recursion Limit**: If the agent did 5 things and stopped, it hit the hard limit designed to prevent infinite loops and cost overruns.
+3.  **Recursion Limit**: If the agent did 20 things and stopped, it hit the hard limit designed to prevent infinite loops and cost overruns.

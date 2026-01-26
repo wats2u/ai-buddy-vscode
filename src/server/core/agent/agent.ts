@@ -10,7 +10,7 @@ export class Agent {
     private overriddenSystemPrompt: string | null = null;
     private disabledTools: string[] = [];
 
-    private readonly SYSTEM_PROMPT = "You are an IT troubleshooting assistant. You can execute tools to fix issues.";
+    private readonly SYSTEM_PROMPT = "You are an IT troubleshooting assistant. You can execute tools to diagnose issues and provide solutions.Do not make more than 6 tool calls in a row without reporting back to the user.";
     private readonly ENABLED_TOOLS = ['web_search', 'brave_web_search', 'get_current_datetime', 'read_url', 'ingest_url', 'ingest_text', 'reset_knowledge', 'query_knowledge', 'search_redmine_issues', 'get_redmine_issue', 'get_my_issues', 'get_project_issues', 'update_redmine_ticket', 'get_ad_user', 'get_ad_group', 'get_ad_computer', 'search_ad', 'search_logs', 'get_brm_device', 'search_brm_devices', 'get_brm_user', 'powershell_command'];
 
     constructor(llmClient: LiteLMClient) {
@@ -28,16 +28,18 @@ export class Agent {
         return this.registry;
     }
 
-    public async processMessage(userContent: string, onChunk?: (token: string) => void): Promise<string> {
+    public async processMessage(userContent: string, onChunk?: (token: string) => void, onUpdate?: (history: IMessage[]) => void): Promise<string> {
         // Add user message via a helper to ensure it's not mutated during retries
         const newHistory = [...this.history, { role: 'user', content: userContent } as IMessage];
         this.history = newHistory;
 
-        return this.runExecutionLoop(onChunk);
+        if (onUpdate) onUpdate(this.history);
+
+        return this.runExecutionLoop(onChunk, onUpdate);
     }
 
-    private async runExecutionLoop(onChunk?: (token: string) => void): Promise<string> {
-        const MAX_TURNS = 5;
+    private async runExecutionLoop(onChunk?: (token: string) => void, onUpdate?: (history: IMessage[]) => void): Promise<string> {
+        const MAX_TURNS = 20;
         let turn = 0;
 
         while (turn < MAX_TURNS) {
@@ -71,11 +73,13 @@ export class Agent {
             if (!responseMessage.tool_calls || responseMessage.tool_calls.length === 0) {
                 const content = responseMessage.content || "No content returned.";
                 this.history.push({ role: 'assistant', content: content });
+                if (onUpdate) onUpdate(this.history);
                 return content;
             }
 
             // If there are tool calls, execute them
             this.history.push(responseMessage); // Add the "assistant" message with tool_calls
+            if (onUpdate) onUpdate(this.history);
 
             for (const toolCall of responseMessage.tool_calls) {
                 const fnName = toolCall.function.name;
@@ -94,7 +98,8 @@ export class Agent {
                         this.history.push({
                             role: 'tool',
                             content: `Error: Tool ${fnName} is currently disabled by configuration.`,
-                            tool_call_id: toolCall.id
+                            tool_call_id: toolCall.id,
+                            name: fnName // custom prop for UI
                         } as any);
                         continue;
                     }
@@ -111,14 +116,18 @@ export class Agent {
                         this.history.push({
                             role: 'tool',
                             content: result,
-                            tool_call_id: toolCall.id
+                            tool_call_id: toolCall.id,
+                            name: fnName
                         } as any);
+                        if (onUpdate) onUpdate(this.history);
                     } catch (err: any) {
                         this.history.push({
                             role: 'tool',
                             content: `Error executing ${fnName}: ${err.message}`,
-                            tool_call_id: toolCall.id
+                            tool_call_id: toolCall.id,
+                            name: fnName
                         } as any);
+                        if (onUpdate) onUpdate(this.history);
                     }
                 } else {
                     this.history.push({
@@ -126,6 +135,7 @@ export class Agent {
                         content: `Error: Tool ${fnName} not found.`,
                         tool_call_id: toolCall.id
                     } as any);
+                    if (onUpdate) onUpdate(this.history);
                 }
             }
             // Loop continues to let LLM process tool results
@@ -138,7 +148,7 @@ export class Agent {
         this.history = [];
     }
 
-    public async approveToolCall(toolCallId: string): Promise<string> {
+    public async approveToolCall(toolCallId: string, onUpdate?: (history: IMessage[]) => void): Promise<string> {
         if (this.history.length === 0) return "Error: No history found.";
         const lastMsg = this.history[this.history.length - 1];
         // We expect the last message to be from assistant with tool calls, OR a tool response from a sibling tool
@@ -172,23 +182,28 @@ export class Agent {
             this.history.push({
                 role: 'tool',
                 content: result,
-                tool_call_id: toolCallId
+                tool_call_id: toolCallId,
+                name: fnName
             } as any);
 
+            if (onUpdate) onUpdate(this.history);
+
             // Resume the loop to let the LLM process the result
-            return this.runExecutionLoop();
+            return this.runExecutionLoop(undefined, onUpdate);
 
         } catch (err: any) {
             this.history.push({
                 role: 'tool',
                 content: `Error executing ${fnName}: ${err.message}`,
-                tool_call_id: toolCallId
+                tool_call_id: toolCallId,
+                name: fnName
             } as any);
-            return this.runExecutionLoop();
+            if (onUpdate) onUpdate(this.history);
+            return this.runExecutionLoop(undefined, onUpdate);
         }
     }
 
-    public async rejectToolCall(toolCallId: string): Promise<string> {
+    public async rejectToolCall(toolCallId: string, onUpdate?: (history: IMessage[]) => void): Promise<string> {
         if (this.history.length === 0) return "Error: No history found.";
 
         let toolCall: any = null;
@@ -207,10 +222,13 @@ export class Agent {
         this.history.push({
             role: 'tool',
             content: "User rejected the tool execution request.",
-            tool_call_id: toolCallId
+            tool_call_id: toolCallId,
+            name: fnName
         } as any);
 
-        return this.runExecutionLoop();
+        if (onUpdate) onUpdate(this.history);
+
+        return this.runExecutionLoop(undefined, onUpdate);
     }
 
     public getHistory(): IMessage[] {

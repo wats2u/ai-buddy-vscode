@@ -250,10 +250,16 @@ io.on('connection', (socket) => {
         const { text } = data;
 
         try {
-            const response = await agent.processMessage(text, (token) => {
-                socket.emit('token', { text: token });
-            });
-            // Broadcast history update (could be optimized to just send the delta)
+            const response = await agent.processMessage(
+                text,
+                (token) => {
+                    socket.emit('token', { text: token });
+                },
+                (history) => {
+                    io.emit('history', history);
+                }
+            );
+            // Final Broadcast history update (just in case)
             io.emit('history', agent.getHistory());
 
             if (response && response.includes('[APPROVAL_REQUIRED]')) {

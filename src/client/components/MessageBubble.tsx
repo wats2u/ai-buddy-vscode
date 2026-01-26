@@ -13,6 +13,7 @@ interface MessageBubbleProps {
 export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
     const isUser = message.role === 'user';
     const isTool = message.role === 'tool';
+    const isSystem = message.role === 'system';
 
     // Custom renderer for code blocks
     const components = {
@@ -43,6 +44,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
 
     if (isTool) {
         // Collapsible Tool Output
+        const toolName = message.name || 'Tool Output';
         return (
             <div className={`message-bubble tool`}>
                 <div className="avatar tool-avatar">
@@ -51,9 +53,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                 <div className="message-content" style={{ width: '100%' }}>
                     <details open={false}>
                         <summary style={{ cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center' }}>
-                            Tool Output
+                            <span style={{ color: '#4fc3f7' }}>{toolName}</span>
                             <span style={{ fontSize: '0.8em', marginLeft: '10px', color: '#888', fontWeight: 'normal' }}>
-                                (Click to expand)
+                                (Click to expand result)
                             </span>
                         </summary>
                         <pre className="tool-output" style={{ marginTop: '10px' }}>{message.content}</pre>
@@ -63,16 +65,24 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
         );
     }
 
-    // Process Thinking Blocks for Assistant
+    // Process Assistant Messages (Text + Tool Calls)
     let contentToRender = message.content || '';
     let thoughtContent: string | null = null;
+    let toolCallsToRender: any[] = [];
 
-    if (!isUser && contentToRender.includes('<think>')) {
-        const thinkMatch = contentToRender.match(/<think>([\s\S]*?)<\/think>/);
-        if (thinkMatch) {
-            thoughtContent = thinkMatch[1].trim();
-            // Remove the think block from the main content to render
-            contentToRender = contentToRender.replace(/<think>[\s\S]*?<\/think>/, '').trim();
+    if (!isUser) {
+        // Extract Thoughts
+        if (contentToRender && contentToRender.includes('<think>')) {
+            const thinkMatch = contentToRender.match(/<think>([\s\S]*?)<\/think>/);
+            if (thinkMatch) {
+                thoughtContent = thinkMatch[1].trim();
+                contentToRender = contentToRender.replace(/<think>[\s\S]*?<\/think>/, '').trim();
+            }
+        }
+
+        // Extract Tool Calls
+        if (message.tool_calls && message.tool_calls.length > 0) {
+            toolCallsToRender = message.tool_calls;
         }
     }
 
@@ -81,7 +91,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
             <div className={`avatar ${isUser ? 'user-avatar' : 'assistant-avatar'}`}>
                 {isUser ? <User size={16} /> : <Bot size={16} />}
             </div>
-            <div className="message-content">
+            <div className="message-content" style={{ width: '100%' }}>
                 {/* Render Thought Block if present */}
                 {thoughtContent && (
                     <details className="thinking-block" open={false} style={{ marginBottom: '1rem', borderLeft: '3px solid #666', paddingLeft: '1rem' }}>
@@ -95,12 +105,39 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                     </details>
                 )}
 
-                <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={components}
-                >
-                    {contentToRender}
-                </ReactMarkdown>
+                {/* Render Text Content */}
+                {contentToRender && (
+                    <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={components}
+                    >
+                        {contentToRender}
+                    </ReactMarkdown>
+                )}
+
+                {/* Render Tool Calls */}
+                {toolCallsToRender.length > 0 && (
+                    <div className="tool-calls-container" style={{ marginTop: contentToRender ? '10px' : '0' }}>
+                        {toolCallsToRender.map((toolCall: any, idx) => (
+                            <div key={idx} style={{
+                                backgroundColor: 'rgba(79, 195, 247, 0.1)',
+                                border: '1px solid #4fc3f7',
+                                borderRadius: '6px',
+                                padding: '10px',
+                                marginBottom: '8px',
+                                fontSize: '0.9em'
+                            }}>
+                                <div style={{ display: 'flex', alignItems: 'center', fontWeight: 'bold', color: '#4fc3f7', marginBottom: '5px' }}>
+                                    <Terminal size={14} style={{ marginRight: '6px' }} />
+                                    Executing: {toolCall.function.name}
+                                </div>
+                                <div style={{ fontFamily: 'monospace', whiteSpace: 'pre-wrap', color: '#ccc', fontSize: '0.85em' }}>
+                                    {toolCall.function.arguments}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
         </div>
     );
