@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'path';
+import fs from 'fs';
 import { fork } from 'child_process';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
@@ -60,6 +61,23 @@ const startServer = () => {
     const userDataPath = app.getPath('userData');
     console.log(`Server Data Path: ${userDataPath}`);
 
+    const logFilePath = path.join(userDataPath, 'server.log');
+
+    // Clear log file on startup
+    try {
+        fs.writeFileSync(logFilePath, `--- Server Log Started: ${new Date().toISOString()} ---\n`);
+    } catch (err) {
+        console.error('Failed to initialize log file:', err);
+    }
+
+    const logToFile = (msg: string) => {
+        try {
+            fs.appendFileSync(logFilePath, msg + '\n');
+        } catch (err) {
+            console.error('Failed to write to log file:', err);
+        }
+    };
+
     serverProcess = fork(serverPath, [], {
         env: {
             ...process.env,
@@ -71,19 +89,25 @@ const startServer = () => {
     });
 
     serverProcess.stdout.on('data', (data: any) => {
-        console.log(`[Server]: ${data}`);
+        const msg = `[Server]: ${data}`;
+        console.log(msg);
+        logToFile(msg.trim());
     });
 
     serverProcess.stderr.on('data', (data: any) => {
-        console.error(`[Server Error]: ${data}`);
+        const msg = `[Server Error]: ${data}`;
+        console.error(msg);
+        logToFile(msg.trim());
     });
 
     serverProcess.on('message', (msg: any) => {
         console.log('Server message:', msg);
+        logToFile(`[Server Message]: ${JSON.stringify(msg)}`);
     });
 
     serverProcess.on('error', (err: any) => {
         console.error('Failed to start server:', err);
+        logToFile(`[Server Process Error]: ${err}`);
     });
 };
 
