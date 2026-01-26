@@ -34,6 +34,10 @@ export class BraveSearchTool implements ITool {
             console.log(`Executing Brave Web Search for: ${args.query}`);
 
             const url = 'https://api.search.brave.com/res/v1/web/search';
+
+            // Rate limit delay: 1.2 seconds
+            await new Promise(resolve => setTimeout(resolve, 1200));
+
             const response = await axios.get(url, {
                 params: {
                     q: args.query,

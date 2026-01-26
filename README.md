@@ -69,12 +69,24 @@ npm run dist
 
 This command will:
 1. Build the React Client (`vite build`).
-2. Build the Server (`tsc`).
+2. Build the Server (`tsc`) and copy necessary PowerShell scripts.
 3. Build the Electron Main process.
 4. Package the application using `electron-builder`.
 
 > [!NOTE]
 > **Signing Certificate**: The `package.json` contains a reference to `cscKeyPassword: "password"`. This is required for the code signing certificate used during the build process. Do not remove this unless you are changing the signing strategy.
+
+## Troubleshooting
+
+### Logs
+
+The application logs server activity (including tool execution and errors) to a file in the user data directory.
+
+- **Windows**: `%APPDATA%\ai-buddy-vscode\server.log`
+- **macOS**: `~/Library/Application Support/ai-buddy-vscode/server.log`
+- **Linux**: `~/.config/ai-buddy-vscode/server.log`
+
+Use this file to debug issues with integrations or tool execution in the packaged application.
 
 ## Project Structure
 
