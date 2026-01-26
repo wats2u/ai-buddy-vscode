@@ -184,7 +184,7 @@ export class ResetKnowledgeTool implements ITool {
 
 export class QueryKnowledgeTool implements ITool {
     name = 'query_knowledge';
-    description = 'Searches the local knowledge base for relevant information and orginization knowledge.';
+    description = 'Searches the local knowledge base for relevant information and orginization knowledge. This includes policies, procedures, and other internal documentation. It can help with acronyms, definitions, and unique internal terms.';
     parameters = {
         type: 'object',
         properties: {
@@ -199,7 +199,7 @@ export class QueryKnowledgeTool implements ITool {
         try {
             const { query } = args;
             const embedding = await this.llmClient.getEmbedding(query);
-            const results = this.store.search(embedding, 3);
+            const results = this.store.search(embedding, 5);
 
             if (results.length === 0) {
                 return "No relevant information found in the knowledge base.";

@@ -3,7 +3,7 @@ import axios from 'axios';
 
 export class BraveSearchTool implements ITool {
     name = 'brave_web_search';
-    description = 'Performs a web search using Brave Search API.';
+    description = 'Performs a web search using Brave Search API. Do not use for orginization information.';
     parameters = {
         type: 'object',
         properties: {

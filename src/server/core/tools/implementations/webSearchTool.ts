@@ -4,7 +4,7 @@ import * as cheerio from 'cheerio';
 
 export class WebSearchTool implements ITool {
     name = 'web_search';
-    description = 'Performs a web search using DuckDuckGo to find information on the internet.';
+    description = 'Performs a web search using DuckDuckGo to find information on the internet. Do not user for orginization information.';
     parameters = {
         type: 'object',
         properties: {
