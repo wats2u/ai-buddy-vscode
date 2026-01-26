@@ -38,7 +38,7 @@ export class SearchLogsTool implements ITool {
             let output = `Search successful. Found ${results.length} results.\n\n`;
 
             // Define columns based on the script output
-            const headers = ['datetime', 'host', 'program', 'eventid', 'source', 'username', 'returncode', 'log'];
+            const headers = ['datetime', 'host', 'program', 'log', 'eventid', 'source', 'username', 'returncode', 'message'];
 
             // Create Markdown table header
             output += `| ${headers.map(h => h.toUpperCase()).join(' | ')} |\n`;
@@ -51,7 +51,7 @@ export class SearchLogsTool implements ITool {
                     // content replacement to avoid breaking markdown table
                     val = String(val).replace(/\n/g, ' ').replace(/\|/g, '\\|');
                     // Truncate long log messages
-                    if (header === 'log' && val.length > 100) {
+                    if (header === 'message' && val.length > 150) {
                         val = val.substring(0, 97) + '...';
                     }
                     return val;

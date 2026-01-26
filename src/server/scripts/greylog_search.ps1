@@ -343,15 +343,20 @@ try {
     }
     
     if ($rawEvents -and $rawEvents.Count -gt 0) {
+        # Debug: Print available properties on the first object
+        $firstProps = $rawEvents[0] | Get-Member -MemberType NoteProperty | Select-Object -ExpandProperty Name
+        Write-DebugLog "Available Properties on row 0: $($firstProps -join ', ')"
+
         $rawEvents | Select-Object `
-        @{N = 'host'; E = { $_.Host } }, `
-        @{N = 'datetime'; E = { $_.DateTime -or $_.Timestamp } }, `
-        @{N = 'program'; E = { $_.Facility -or $_.Program -or $_.ApplicationName } }, `
-        @{N = 'log'; E = { $_.Message -or $_.FullMessage } }, `
-        @{N = 'eventid'; E = { $_.EventId -or $_.EventID } }, `
-        @{N = 'source'; E = { $_.Source } }, `
-        @{N = 'username'; E = { $_.Username -or $_.User } }, `
-        @{N = 'returncode'; E = { $_.ReturnCode } }
+        @{N = 'host'; E = { $_.host } }, `
+        @{N = 'datetime'; E = { $_.datetimerecv -or $_.datetime } }, `
+        @{N = 'program'; E = { $_.program } }, `
+        @{N = 'log'; E = { $_.log } }, `
+        @{N = 'message'; E = { $_.message } }, `
+        @{N = 'eventid'; E = { $_.eventid } }, `
+        @{N = 'source'; E = { $_.source } }, `
+        @{N = 'username'; E = { $_.username } }, `
+        @{N = 'returncode'; E = { $_.returncode } }
     }
     else {
         Write-DebugLog "No events found to return."
