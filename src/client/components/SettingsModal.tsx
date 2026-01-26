@@ -13,7 +13,9 @@ interface SettingsModalProps {
 
 const AVAILABLE_TOOLS = {
     general: [
-        { id: 'web_search', name: 'Web Search' },
+        { id: 'web_search', name: 'DDG Web Search, free but limited' },
+        { id: 'brave_web_search', name: 'Brave Search (Requires API Key)' },
+        { id: 'get_current_datetime', name: 'Get Current Date & Time' },
         { id: 'read_url', name: 'Read URL Content' },
         { id: 'powershell_command', name: 'PowerShell Command Execution' }
     ],
@@ -54,6 +56,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     // State
     const [url, setUrl] = useState('');
     const [apiKey, setApiKey] = useState('');
+    const [braveApiKey, setBraveApiKey] = useState('');
     const [model, setModel] = useState('');
     const [embeddingModel, setEmbeddingModel] = useState('');
 
@@ -85,6 +88,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         if (isOpen) {
             setUrl(currentConfig.url || '');
             setApiKey(currentConfig.apiKey || '');
+            setBraveApiKey(currentConfig.braveApiKey || '');
             setModel(currentConfig.model || '');
             setEmbeddingModel(currentConfig.embeddingModel || 'text-embedding-ada-002');
 
@@ -110,6 +114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const handleSave = () => {
         onSave({
             url, apiKey, model, embeddingModel,
+            braveApiKey,
             redmineUrl, redmineApiKey, redmineUsername, redmineProject,
             adUrl, adBaseDn,
             greylogUrl,
@@ -281,6 +286,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             <div className="form-group">
                                 <label>API Key</label>
                                 <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-..." />
+                            </div>
+                            <div className="form-group">
+                                <label>Brave Search API Key</label>
+                                <input type="password" value={braveApiKey} onChange={(e) => setBraveApiKey(e.target.value)} placeholder="BS-..." />
                             </div>
                             <div className="form-group">
                                 <label>Chat Model</label>

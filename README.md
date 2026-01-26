@@ -10,7 +10,9 @@ AI Buddy is a local-first, modular AI assistant designed to help IT professional
   - Ingest URLs directly via Chat or Manual Settings.
   - Persistent JSON-based vector store (`src/data`).
   - Manual controls to Reset/Wipe knowledge base.
-- **Web Search**: Built-in privacy-focused web search and URL scraper.
+- **Web Search**: Built-in privacy-focused web search (DuckDuckGo & Brave Search) and URL scraper.
+- **Utilities**:
+  - **Date & Time**: Get current local date and time.
 - **Integrations**: 
   - **Redmine**: Search tickets, View details, and List assigned issues.
   - **Active Directory**: Search users, groups, computers.

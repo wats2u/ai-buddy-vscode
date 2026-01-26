@@ -98,4 +98,24 @@ export class MySensitiveTool implements ITool {
 }
 ```
 
-When the agent attempts to call this tool, the system will intercept the call and return a generic `[APPROVAL_REQUIRED]` response. The frontend application should parse this and present an approval UI to the user. When the user approves, the agent will be re-invoked with `confirm: true`.
+When the user approves, the agent will be re-invoked with `confirm: true`.
+
+## 6. Available Tools Reference
+
+As of the latest update, the following tools are available:
+
+### General
+- `web_search`: DuckDuckGo search (HTML scraper).
+- `brave_web_search`: Brave Search API (requires API key).
+- `get_current_datetime`: Returns the current date and time.
+- `read_url`: Fetches and extracts text from a URL.
+- `powershell_command`: Executes PowerShell scripts (HITL protected).
+
+### Integrations
+- **Redmine**: `search_redmine_issues`, `get_redmine_issue`, `get_my_issues`, `get_project_issues`, `update_redmine_ticket`.
+- **Active Directory (AD)**: `get_ad_user`, `get_ad_group`, `get_ad_computer`, `search_ad`.
+- **Greylog**: `search_logs`.
+- **BRM**: `get_brm_device`, `search_brm_devices`, `get_brm_user`.
+
+### RAG / Knowledge Base
+- `ingest_url`, `ingest_text`, `query_knowledge`, `reset_knowledge`.

@@ -5,6 +5,8 @@ import cors from 'cors';
 import { LiteLMClient } from './core/llm/liteLmClient';
 import { Agent } from './core/agent/agent';
 import { WebSearchTool } from './core/tools/implementations/webSearchTool';
+import { BraveSearchTool } from './core/tools/implementations/braveSearchTool';
+import { DateTimeTool } from './core/tools/implementations/dateTimeTool';
 import { UrlContentTool } from './core/tools/implementations/urlContentTool';
 
 const app = express();
@@ -70,7 +72,10 @@ console.log(`Vector Store Path: ${dataDir}`);
 const vectorStore = new VectorStore(dataDir);
 
 // Register Tools
+const braveSearchTool = new BraveSearchTool(process.env.BRAVE_SEARCH_API_KEY || '');
 agent.getRegistry().registerTool(new WebSearchTool());
+agent.getRegistry().registerTool(braveSearchTool);
+agent.getRegistry().registerTool(new DateTimeTool());
 agent.getRegistry().registerTool(new UrlContentTool());
 agent.getRegistry().registerTool(new IngestUrlTool(llmClient, vectorStore));
 agent.getRegistry().registerTool(new IngestTextTool(llmClient, vectorStore));
@@ -141,6 +146,12 @@ io.on('connection', (socket) => {
                 config.brmUrl
             );
             console.log('BRM configuration updated.');
+        }
+
+        // Update Brave Config
+        if (config.braveApiKey !== undefined) {
+            braveSearchTool.setApiKey(config.braveApiKey);
+            console.log('Brave configuration updated.');
         }
 
         // Update Agent Customization
